@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.6
+
+- **Favorite sources.** Star frequently used archives, model folders or individual model files and find them with the **Favorites** filter. Favorites are saved between OrcaSlicer sessions, stay selected when sources are refreshed, and work together with name search, source type and watched-folder filters. Starring a source does not open it or change its files.
+
 ## 0.10.5
 
 - Removed the beta label from **Smart layout**: the button, its tooltip and the layout summary now use the regular name in all ten languages. The layout algorithm is unchanged.

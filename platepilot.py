@@ -31,7 +31,7 @@ import zipfile
 import orca
 
 
-VERSION = "0.10.5"
+VERSION = "0.10.6"
 # Support: the author's donation bot @GiminotDonateBot (Telegram Stars), project "platepilot".
 # The page only sends an amount; the link always comes from these tables.
 DONATE_BOT = "GiminotDonateBot"
@@ -127,6 +127,10 @@ STRINGS = {
     "lib.title": ("Library", "Библиотека"),
     "lib.search": ("Search by name", "Поиск по названию"),
     "lib.all": ("All", "Все"),
+    "lib.favorites": ("Favorites", "Избранное"),
+    "src.favorite_add": ("Add to favorites", "В избранное"),
+    "src.favorite_remove": ("Remove from favorites", "Убрать из избранного"),
+    "lib.no_favorites": ("No favorites match these filters. Star a source in All to keep it here.", "Нет избранного по этим фильтрам. Отметьте источник звёздочкой в списке «Все»."),
     "lib.folders": ("Folders", "Папки"),
     "parts.title": ("Parts", "Детали"),
     "parts.all": ("All", "Все"),
@@ -417,6 +421,10 @@ _LANG = "en"
 # here shows in English. Names of Orca's own tabs and buttons follow Orca's translations.
 EXTRA_STRINGS = {
     "de": {
+        "lib.favorites": "Favoriten",
+        "src.favorite_add": "Zu Favoriten hinzufügen",
+        "src.favorite_remove": "Aus Favoriten entfernen",
+        "lib.no_favorites": "Keine Favoriten passen zu diesen Filtern. Markieren Sie eine Quelle unter „Alle“ mit einem Stern.",
         "btn.support": "Unterstützen",
         "btn.support_tip": "PlatePilot mit Telegram Stars unterstützen",
         "err.support_open": "Der Browser hat sich nicht geöffnet. Der Link: {url}",
@@ -690,6 +698,10 @@ EXTRA_STRINGS = {
         "err.stl_changed": "eine STL hat sich nach der Berechnung geändert; berechnen Sie die Anordnung erneut"
     },
     "fr": {
+        "lib.favorites": "Favoris",
+        "src.favorite_add": "Ajouter aux favoris",
+        "src.favorite_remove": "Retirer des favoris",
+        "lib.no_favorites": "Aucun favori ne correspond à ces filtres. Marquez une source avec une étoile dans « Tout ».",
         "btn.support": "Soutenir",
         "btn.support_tip": "Soutenir PlatePilot avec des Telegram Stars",
         "err.support_open": "Le navigateur ne s’est pas ouvert. Le lien : {url}",
@@ -963,6 +975,10 @@ EXTRA_STRINGS = {
         "err.stl_changed": "un STL a changé après le calcul ; recalculez la disposition"
     },
     "es": {
+        "lib.favorites": "Favoritos",
+        "src.favorite_add": "Añadir a favoritos",
+        "src.favorite_remove": "Quitar de favoritos",
+        "lib.no_favorites": "Ningún favorito coincide con estos filtros. Marca una fuente con una estrella en « Todos ».",
         "btn.support": "Apoyar",
         "btn.support_tip": "Apoya PlatePilot con Telegram Stars",
         "err.support_open": "El navegador no se abrió. El enlace: {url}",
@@ -1236,6 +1252,10 @@ EXTRA_STRINGS = {
         "err.stl_changed": "un STL cambió después del cálculo; vuelve a calcular la distribución"
     },
     "pt_BR": {
+        "lib.favorites": "Favoritos",
+        "src.favorite_add": "Adicionar aos favoritos",
+        "src.favorite_remove": "Remover dos favoritos",
+        "lib.no_favorites": "Nenhum favorito corresponde a estes filtros. Marque uma fonte com uma estrela em « Todos ».",
         "btn.support": "Apoiar",
         "btn.support_tip": "Apoie o PlatePilot com Telegram Stars",
         "err.support_open": "O navegador não abriu. O link: {url}",
@@ -1509,6 +1529,10 @@ EXTRA_STRINGS = {
         "err.stl_changed": "um STL mudou depois do cálculo; calcule o layout de novo"
     },
     "it": {
+        "lib.favorites": "Preferiti",
+        "src.favorite_add": "Aggiungi ai preferiti",
+        "src.favorite_remove": "Rimuovi dai preferiti",
+        "lib.no_favorites": "Nessun preferito corrisponde a questi filtri. Contrassegna una fonte con una stella in « Tutti ».",
         "btn.support": "Sostieni",
         "btn.support_tip": "Sostieni PlatePilot con le Telegram Stars",
         "err.support_open": "Il browser non si è aperto. Il link: {url}",
@@ -1782,6 +1806,10 @@ EXTRA_STRINGS = {
         "err.stl_changed": "uno STL è cambiato dopo il calcolo; calcola di nuovo la disposizione"
     },
     "tr": {
+        "lib.favorites": "Favoriler",
+        "src.favorite_add": "Favorilere ekle",
+        "src.favorite_remove": "Favorilerden çıkar",
+        "lib.no_favorites": "Bu filtrelerle eşleşen favori yok. « Tümü » listesindeki bir kaynağı yıldızla işaretleyin.",
         "btn.support": "Destekle",
         "btn.support_tip": "PlatePilot'u Telegram Stars ile destekle",
         "err.support_open": "Tarayıcı açılmadı. Bağlantı: {url}",
@@ -2055,6 +2083,10 @@ EXTRA_STRINGS = {
         "err.stl_changed": "hesaplamadan sonra bir STL değişti; yerleşimi yeniden hesaplayın"
     },
     "ja": {
+        "lib.favorites": "お気に入り",
+        "src.favorite_add": "お気に入りに追加",
+        "src.favorite_remove": "お気に入りから削除",
+        "lib.no_favorites": "このフィルターに一致するお気に入りはありません。「すべて」でソースに星を付けてください。",
         "btn.support": "応援する",
         "btn.support_tip": "Telegram Stars で PlatePilot を応援",
         "err.support_open": "ブラウザーが開きませんでした。リンク：{url}",
@@ -2328,6 +2360,10 @@ EXTRA_STRINGS = {
         "err.stl_changed": "計算後に STL が変わりました。配置を計算し直してください"
     },
     "zh_CN": {
+        "lib.favorites": "收藏",
+        "src.favorite_add": "添加到收藏",
+        "src.favorite_remove": "取消收藏",
+        "lib.no_favorites": "没有符合这些筛选条件的收藏。请在“全部”中为来源加星标。",
         "btn.support": "支持作者",
         "btn.support_tip": "用 Telegram Stars 支持 PlatePilot",
         "err.support_open": "浏览器没有打开。链接：{url}",
@@ -2729,6 +2765,7 @@ input[type=number]{width:76px}
 .glyph.k-zip{--k:#d97706}.glyph.k-folder{--k:#2563eb}.glyph.k-added{--k:var(--accent)}:is([data-orca-theme=dark]:not([data-pp-mode=light]),[data-pp-mode=dark]) .glyph.k-zip{--k:#f5a524}:is([data-orca-theme=dark]:not([data-pp-mode=light]),[data-pp-mode=dark]) .glyph.k-folder{--k:#60a5fa}
 .source .glyph.k-zip,.source .glyph.k-folder,.source .glyph.k-added,.source-head .glyph.k-zip,.source-head .glyph.k-folder,.source-head .glyph.k-added{background:color-mix(in srgb,var(--k) 15%,transparent);color:var(--k)}
 .source.on .glyph.k-zip,.source.on .glyph.k-folder,.source.on .glyph.k-added{background:var(--k);color:#fff}
+.source .favorite{flex-shrink:0;align-self:center;color:var(--muted)}.source .favorite[aria-pressed="true"]{color:var(--accent)}.source .favorite[aria-pressed="true"] .ic{fill:currentColor}
 .source .t{min-width:0;flex:1}.source .n{font-weight:600;overflow-wrap:anywhere;line-height:1.3}.source .m{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px}
 .empty{display:grid;place-items:center;text-align:center;gap:8px;padding:26px 18px;color:var(--muted)}.empty svg{width:42px;height:42px;stroke-width:1.2;opacity:.6}
 .detail{display:grid;grid-template-rows:auto minmax(220px,1fr) auto;gap:14px;min-height:0;min-width:0}
@@ -2830,6 +2867,7 @@ body button.more{width:calc(100% - 4px);margin:10px 2px 4px;justify-content:flex
  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></symbol>
  <symbol id="i-send" viewBox="0 0 24 24"><path d="M5 12h12m-5-5 5 5-5 5"/><path d="M20 5v14"/></symbol>
  <symbol id="i-wand" viewBox="0 0 24 24"><path d="m4 20 11-11m-2-2 4 4M17 3v3m-1.5-1.5h3M20 9v2m-1-1h2M9 3v2M8 4h2"/></symbol>
+ <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3 2.8 5.7 6.3.9-4.6 4.5 1.1 6.2-5.6-3-5.6 3 1.1-6.2L2.9 9.6l6.3-.9Z"/></symbol>
  <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M3 3l18 18M10.6 6.2A9.6 9.6 0 0 1 12 6c5 0 9 6 9 6a15.8 15.8 0 0 1-2.6 3.2M6.3 7.8C4.2 9.4 3 12 3 12s4 6 9 6a8.5 8.5 0 0 0 3.6-.8"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></symbol>
  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
@@ -2848,7 +2886,7 @@ body button.more{width:calc(100% - 4px);margin:10px 2px 4px;justify-content:flex
   <div class="card-head"><h2 data-i18n="lib.title">Library</h2><span id="libCount" class="count">0</span></div>
   <div class="search"><svg class="ic"><use href="#i-search"/></svg><input id="filter" data-i18n-ph="lib.search" placeholder="Search by name"></div>
   <div class="rootbar" id="rootBar" hidden><select id="rootFilter" data-i18n-title="lib.folder_tip" title="Show the sources of one folder only"></select></div>
-  <div class="chips" id="kindChips"><button class="chip on" data-kind="all" data-i18n="lib.all">All</button><button class="chip" data-kind="new"><span data-i18n="lib.new">New</span><span id="newCount" class="n"></span></button><button class="chip" data-kind="zip">ZIP</button><button class="chip" data-kind="folder" data-i18n="lib.folders">Folders</button><button id="addedChip" class="chip" data-kind="added" data-i18n="lib.added" hidden>Added</button><button id="markSeen" class="chip ghost end" data-i18n="lib.mark_seen" hidden>Mark all as seen</button></div>
+  <div class="chips" id="kindChips"><button class="chip on" data-kind="all" data-i18n="lib.all">All</button><button class="chip" data-kind="new"><span data-i18n="lib.new">New</span><span id="newCount" class="n"></span></button><button class="chip" data-kind="zip">ZIP</button><button class="chip" data-kind="folder" data-i18n="lib.folders">Folders</button><button id="addedChip" class="chip" data-kind="added" data-i18n="lib.added" hidden>Added</button><button id="favoritesChip" class="chip" aria-pressed="false" data-i18n="lib.favorites">Favorites</button><button id="markSeen" class="chip ghost end" data-i18n="lib.mark_seen" hidden>Mark all as seen</button></div>
   <div id="archives" class="list"></div>
  </section>
 
@@ -2926,7 +2964,7 @@ body button.more{width:calc(100% - 4px);margin:10px 2px 4px;justify-content:flex
 
 <script>
 const $=id=>document.getElementById(id);
-const S={view:'source',basket:{items:[],total:0},previewMember:null,plateView:null,archives:[],folders:[],selected:null,selectedKind:null,selectedName:'',selectedAdded:false,parts:[],profile:null,config:{},mesh:null,drag:null,busy:false,scanning:false,importing:false,importWait:null,replyTimer:null,lastScan:0,showOther:false,pending:null,nativeTick:null,mode:'own',kind:'all',plan:null,previewIndex:-1,strings:{},lang:'en',platform:'windows'};
+const S={view:'source',basket:{items:[],total:0},previewMember:null,plateView:null,archives:[],folders:[],selected:null,selectedKind:null,selectedName:'',selectedAdded:false,parts:[],profile:null,config:{},mesh:null,drag:null,busy:false,scanning:false,importing:false,importWait:null,replyTimer:null,lastScan:0,showOther:false,favoritesOnly:false,pending:null,nativeTick:null,mode:'own',kind:'all',plan:null,previewIndex:-1,strings:{},lang:'en',platform:'windows'};
 const IMPORT_RE=/\.(zip|stl|step|stp|3mf)$/i,CHUNK=1536*1024;
 const PALETTE=['#14b8a6','#6366f1','#f59e0b','#ec4899','#0ea5e9','#84cc16','#a855f7','#f97316'];
 const icon=n=>`<svg class="ic"><use href="#i-${n}"/></svg>`;
@@ -2992,20 +3030,22 @@ function setProfile(p){S.profile=p||null;if(!p||p.error){$('printer').innerHTML=
 
 /* library */
 function kindClass(kind,added){return added?'k-added':kind==='zip'?'k-zip':'k-folder'}
-function sourceRow(a){const badges=a.type_counts?Object.entries(a.type_counts).map(([k,v])=>`<span class="pill">${esc(k)} ${v}</span>`).join(''):`<span class="pill">${esc(t('src.unopened'))}</span>`;return `<div class="source ${S.selected===a.path?'on':''} ${a.likely===false?'other':''}" data-path="${esc(a.path)}" data-kind="${esc(a.kind)}"><div class="glyph ${kindClass(a.kind,a.added)}">${icon(a.kind==='zip'?'zip':'models')}</div><div class="t"><div class="n">${esc(a.name)}</div><div class="m">${a.new?`<span class="pill accent">${esc(t('src.new'))}</span>`:''}${a.added?`<span class="pill">${esc(t('src.added'))}</span>`:''}${badges}<span class="pill">${esc(a.size)}</span>${a.warning?`<span class="pill warn">${esc(a.warning)}</span>`:''}</div></div></div>`}
+function sourceRow(a){const badges=a.type_counts?Object.entries(a.type_counts).map(([k,v])=>`<span class="pill">${esc(k)} ${v}</span>`).join(''):`<span class="pill">${esc(t('src.unopened'))}</span>`;return `<div class="source ${S.selected===a.path?'on':''} ${a.likely===false?'other':''}" data-path="${esc(a.path)}" data-kind="${esc(a.kind)}"><div class="glyph ${kindClass(a.kind,a.added)}">${icon(a.kind==='zip'?'zip':'models')}</div><div class="t"><div class="n">${esc(a.name)}</div><div class="m">${a.new?`<span class="pill accent">${esc(t('src.new'))}</span>`:''}${a.added?`<span class="pill">${esc(t('src.added'))}</span>`:''}${badges}<span class="pill">${esc(a.size)}</span>${a.warning?`<span class="pill warn">${esc(a.warning)}</span>`:''}</div></div><button class="icon ghost favorite" data-favorite="${esc(a.path)}" aria-pressed="${!!a.favorite}" aria-label="${esc(t(a.favorite?'src.favorite_remove':'src.favorite_add'))}" title="${esc(t(a.favorite?'src.favorite_remove':'src.favorite_add'))}">${icon('star')}</button></div>`}
 // The folder switch: every watched folder and PlatePilot's own folder of added files, when there are two or more.
 function renderRoots(){const roots=(S.folders||[]).filter(f=>f.path),sel=$('rootFilter');if(S.root&&!roots.some(f=>f.path===S.root))S.root='';
  $('rootBar').hidden=roots.length<2;if(roots.length<2)return;const n=p=>S.archives.filter(x=>x.root===p&&x.likely!==false).length,base=p=>p.replace(/[\\/]+$/,'').split(/[\\/]/).pop()||p;
  sel.innerHTML=`<option value="">${esc(t('lib.all_folders'))} (${S.archives.filter(x=>x.likely!==false).length})</option>`+roots.map(f=>`<option value="${esc(f.path)}" title="${esc(f.path)}"${f.path===S.root?' selected':''}>${esc(f.origin==='added'?t('folders.added'):base(f.path))} (${n(f.path)})</option>`).join('');sel.value=S.root||''}
-function renderArchives(){const q=$('filter').value.trim().toLowerCase();renderRoots();const match=x=>(!S.root||x.root===S.root)&&(S.kind==='all'||(S.kind==='new'?x.new:S.kind==='added'?x.added:x.kind===S.kind||(S.kind==='folder'&&x.kind==='file')));const found=S.archives.filter(x=>x.name.toLowerCase().includes(q)&&match(x));
+function renderArchives(){const q=$('filter').value.trim().toLowerCase();renderRoots();const match=x=>(!S.favoritesOnly||x.favorite)&&(!S.root||x.root===S.root)&&(S.kind==='all'||(S.kind==='new'?x.new:S.kind==='added'?x.added:x.kind===S.kind||(S.kind==='folder'&&x.kind==='file')));const found=S.archives.filter(x=>x.name.toLowerCase().includes(q)&&match(x));
  /* a search looks through everything; otherwise archives whose names don't look like models wait in a collapsed group */
- const main=q?found:found.filter(x=>x.likely!==false),rest=q?[]:found.filter(x=>x.likely===false);const fresh=S.archives.filter(x=>x.new).length;
+ const main=q||S.favoritesOnly?found:found.filter(x=>x.likely!==false),rest=q||S.favoritesOnly?[]:found.filter(x=>x.likely===false);const fresh=S.archives.filter(x=>x.new).length;
+ $('favoritesChip').classList.toggle('on',S.favoritesOnly);$('favoritesChip').setAttribute('aria-pressed',String(S.favoritesOnly));
  $('libCount').textContent=S.archives.filter(x=>x.likely!==false).length;$('newCount').textContent=fresh||'';$('addedChip').hidden=!S.archives.some(x=>x.added)&&S.kind!=='added';$('markSeen').hidden=!fresh||S.kind!=='new';
  if(S.selected&&!S.archives.some(x=>x.path===S.selected))clearSource(t('st.removed_source'));
  let html=main.map(sourceRow).join('');
  if(rest.length)html+=`<button id="toggleOther" class="more">${icon(S.showOther?'eye-off':'zip')}<span>${esc(t(S.showOther?'lib.other_hide':'lib.other_show',{n:rest.length}))}</span></button>${S.showOther?`<div class="list-note">${esc(t('lib.other_note'))}</div>`+rest.map(sourceRow).join(''):''}`;
- if(!main.length&&!rest.length)html=`<div class="empty">${icon('folder')}<div>${esc(S.kind==='new'&&S.archives.length?t('lib.no_new'):S.archives.length?t('lib.nothing_found'):(S.config.folders||[]).length&&!S.lastScan?t('lib.press_refresh'):t('lib.add_folder'))}</div></div>`;
+ if(!main.length&&!rest.length)html=`<div class="empty">${icon('folder')}<div>${esc(S.favoritesOnly?t('lib.no_favorites'):S.kind==='new'&&S.archives.length?t('lib.no_new'):S.archives.length?t('lib.nothing_found'):(S.config.folders||[]).length&&!S.lastScan?t('lib.press_refresh'):t('lib.add_folder'))}</div></div>`;
  $('archives').innerHTML=html;if($('toggleOther'))$('toggleOther').onclick=()=>{S.showOther=!S.showOther;renderArchives()};
+ document.querySelectorAll('[data-favorite]').forEach(b=>b.onclick=e=>{e.stopPropagation();if(S.busy)return;const a=S.archives.find(x=>x.path===b.dataset.favorite);if(a){send('set_favorite',{path:a.path,favorite:!a.favorite})}});
  document.querySelectorAll('.source').forEach(el=>el.onclick=()=>{if(S.busy)return;setBusy(true);status(t('st.opening'));send('open_model',{path:el.dataset.path,kind:el.dataset.kind})})}
 function clearSource(note){S.selected=null;S.parts=[];S.plan=null;S.mesh=null;S.previewIndex=-1;renderSourceHead();renderParts(note);renderPlan(null);drawEmptyView()}
 function renderSourceHead(){if(!S.selected){$('sourceHead').innerHTML=`<div class="glyph">${icon('cube')}</div><div class="grow"><h2>${esc(t('src.choose'))}</h2><div class="sub">${esc(t('src.choose_note'))}</div></div>`;return}const stl=S.parts.filter(p=>p.filetype==='stl').length;const action=S.selectedAdded?`<button id="deleteSelected" class="ghost" title="${esc(t('src.delete_tip'))}">${icon('x')}${esc(t('src.delete'))}</button>`:`<button id="hideSelected" class="ghost" title="${esc(t('src.hide_tip'))}">${icon('eye-off')}${esc(t('src.hide'))}</button>`;$('sourceHead').innerHTML=`<div class="glyph ${kindClass(S.selectedKind,S.selectedAdded)}">${icon(S.selectedKind==='zip'?'zip':'models')}</div><div class="grow"><h2>${esc(S.selectedName)}</h2><div class="sub">${esc(t('src.summary',{n:S.parts.length,stl,path:S.selected}))}</div></div>${action}`;if(S.selectedAdded)$('deleteSelected').onclick=()=>ask(t('delete.title'),t('delete.body',{name:S.selectedName}),'delete',{path:S.selected},t('src.delete'));else $('hideSelected').onclick=()=>send('hide_source',{path:S.selected})}
@@ -3104,7 +3144,8 @@ const pickFiles=()=>{if(!S.busy){openDrawer(false);$('filePick').value='';$('fil
 $('filePick').onchange=()=>{const files=Array.from($('filePick').files||[]);if(files.length)importFiles(files.map(f=>({file:f,top:'',rel:f.name})))};
 $('turnAll').onclick=()=>{if(!S.busy)send('turn_all')};$('orcaOrient').onchange=saveUiSettings;
 $('scan').onclick=requestScan;$('filter').oninput=renderArchives;$('rootFilter').onchange=()=>{S.root=$('rootFilter').value;renderArchives()};$('markSeen').onclick=()=>send('mark_seen');
-document.querySelectorAll('#kindChips .chip').forEach(b=>b.onclick=()=>{S.kind=b.dataset.kind;document.querySelectorAll('#kindChips .chip').forEach(x=>x.classList.toggle('on',x===b));renderArchives()});
+document.querySelectorAll('#kindChips [data-kind]').forEach(b=>b.onclick=()=>{S.kind=b.dataset.kind;document.querySelectorAll('#kindChips [data-kind]').forEach(x=>x.classList.toggle('on',x===b));renderArchives()});
+$('favoritesChip').onclick=()=>{S.favoritesOnly=!S.favoritesOnly;renderArchives()};
 for(const id of ['checkOnOpen','recursive'])$(id).onchange=saveUiSettings;
 $('gpuPreview').onchange=()=>{saveUiSettings();glClear();if(S.mesh&&S.previewIndex>=0)send('preview_part',{index:S.previewIndex,max_facets:previewBudget()});else renderMesh()};
 for(const id of ['modelStl','modelStep','model3mf'])$(id).onchange=()=>{$(id).parentElement.classList.toggle('on',$(id).checked);saveUiSettings()};
@@ -5418,6 +5459,9 @@ class PlatePilotPage(orca.pages.PagesPluginCapabilityBase):
 
     def _post_rows(self, config):
         hidden = config.get("hidden", {})
+        favorites = self._library().get("favorites", {})
+        if not isinstance(favorites, dict):
+            favorites = {}
         enabled_types = set(config.get("model_types", ["stl", "step", "3mf"]))
         visible = []
         for row in getattr(self, "_rows", []):
@@ -5429,6 +5473,7 @@ class PlatePilotPage(orca.pages.PagesPluginCapabilityBase):
             if counts is not None and not any(counts.get(t, 0) for t in enabled_types):
                 continue
             item = {k: row.get(k) for k in ("kind", "name", "path", "count", "size", "root", "warning", "new", "added", "likely", "time")}
+            item["favorite"] = bool(favorites.get(_folder_key(row["path"])))
             item["type_counts"] = None if counts is None else {MODEL_TYPE_LABELS[t]: counts.get(t, 0) for t in MODEL_TYPE_LABELS if t in enabled_types and counts.get(t, 0)}
             visible.append(item)
         visible.sort(key=lambda item: -(item.get("time") or 0))   # newest first
@@ -6121,6 +6166,22 @@ class PlatePilotPage(orca.pages.PagesPluginCapabilityBase):
                 self._post_rows(config)
             elif kind == "open_model":
                 self._open_source(config, str(data.get("path", "")), data.get("kind") if data.get("kind") in ("zip", "file") else "folder")
+            elif kind == "set_favorite":
+                path = str(data.get("path", ""))
+                row = self._row(path)
+                if row is None:
+                    raise ValueError(_t("err.source_gone"))
+                library = self._library()
+                if not isinstance(library.get("favorites"), dict):
+                    library["favorites"] = {}
+                favorites = library["favorites"]
+                key = _folder_key(row["path"])
+                if data.get("favorite") is True:
+                    favorites[key] = True
+                else:
+                    favorites.pop(key, None)
+                self._save_library()
+                self._post_rows(config)
             elif kind == "hide_source":
                 path = str(data.get("path", ""))
                 row = self._row(path)
