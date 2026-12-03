@@ -31,7 +31,7 @@ import zipfile
 import orca
 
 
-VERSION = "0.10.6"
+VERSION = "0.10.7"
 # Support: the author's donation bot @GiminotDonateBot (Telegram Stars), project "platepilot".
 # The page only sends an amount; the link always comes from these tables.
 DONATE_BOT = "GiminotDonateBot"
@@ -100,7 +100,7 @@ CLI_SKIP_KEYS = {
 DEFAULT_CONFIG = {
     "folders": [], "hidden": {}, "check_on_open": True, "recursive": True, "gpu_preview": True, "orca_orient": False,
     "margin_mm": DEFAULT_MARGIN_MM,
-    "model_types": ["stl", "step", "3mf"], "arrange_mode": "own", "language": "auto", "theme": "orca",
+    "model_types": ["stl", "step", "3mf"], "arrange_mode": "own", "language": "auto", "theme": "orca", "library_sort": "newest",
 }
 LANGUAGES = ("en", "ru", "de", "fr", "es", "pt_BR", "it", "tr", "ja", "zh_CN")
 # Languages in STRINGS' own columns; the others are in EXTRA_STRINGS, English where a key is missing.
@@ -127,6 +127,10 @@ STRINGS = {
     "lib.title": ("Library", "Библиотека"),
     "lib.search": ("Search by name", "Поиск по названию"),
     "lib.all": ("All", "Все"),
+    "lib.sort": ("Sort sources", "Сортировка источников"),
+    "lib.sort_newest": ("Newest first", "Сначала новые"),
+    "lib.sort_name": ("By name", "По названию"),
+    "lib.sort_recent": ("Recently opened", "Недавно открытые"),
     "lib.favorites": ("Favorites", "Избранное"),
     "src.favorite_add": ("Add to favorites", "В избранное"),
     "src.favorite_remove": ("Remove from favorites", "Убрать из избранного"),
@@ -421,6 +425,10 @@ _LANG = "en"
 # here shows in English. Names of Orca's own tabs and buttons follow Orca's translations.
 EXTRA_STRINGS = {
     "de": {
+        "lib.sort": "Quellen sortieren",
+        "lib.sort_newest": "Neueste zuerst",
+        "lib.sort_name": "Nach Namen",
+        "lib.sort_recent": "Zuletzt geöffnet",
         "lib.favorites": "Favoriten",
         "src.favorite_add": "Zu Favoriten hinzufügen",
         "src.favorite_remove": "Aus Favoriten entfernen",
@@ -698,6 +706,10 @@ EXTRA_STRINGS = {
         "err.stl_changed": "eine STL hat sich nach der Berechnung geändert; berechnen Sie die Anordnung erneut"
     },
     "fr": {
+        "lib.sort": "Trier les sources",
+        "lib.sort_newest": "Plus récentes d’abord",
+        "lib.sort_name": "Par nom",
+        "lib.sort_recent": "Ouvertes récemment",
         "lib.favorites": "Favoris",
         "src.favorite_add": "Ajouter aux favoris",
         "src.favorite_remove": "Retirer des favoris",
@@ -975,6 +987,10 @@ EXTRA_STRINGS = {
         "err.stl_changed": "un STL a changé après le calcul ; recalculez la disposition"
     },
     "es": {
+        "lib.sort": "Ordenar fuentes",
+        "lib.sort_newest": "Más recientes primero",
+        "lib.sort_name": "Por nombre",
+        "lib.sort_recent": "Abiertas recientemente",
         "lib.favorites": "Favoritos",
         "src.favorite_add": "Añadir a favoritos",
         "src.favorite_remove": "Quitar de favoritos",
@@ -1252,6 +1268,10 @@ EXTRA_STRINGS = {
         "err.stl_changed": "un STL cambió después del cálculo; vuelve a calcular la distribución"
     },
     "pt_BR": {
+        "lib.sort": "Ordenar fontes",
+        "lib.sort_newest": "Mais recentes primeiro",
+        "lib.sort_name": "Por nome",
+        "lib.sort_recent": "Abertas recentemente",
         "lib.favorites": "Favoritos",
         "src.favorite_add": "Adicionar aos favoritos",
         "src.favorite_remove": "Remover dos favoritos",
@@ -1529,6 +1549,10 @@ EXTRA_STRINGS = {
         "err.stl_changed": "um STL mudou depois do cálculo; calcule o layout de novo"
     },
     "it": {
+        "lib.sort": "Ordina le fonti",
+        "lib.sort_newest": "Più recenti prima",
+        "lib.sort_name": "Per nome",
+        "lib.sort_recent": "Aperte di recente",
         "lib.favorites": "Preferiti",
         "src.favorite_add": "Aggiungi ai preferiti",
         "src.favorite_remove": "Rimuovi dai preferiti",
@@ -1806,6 +1830,10 @@ EXTRA_STRINGS = {
         "err.stl_changed": "uno STL è cambiato dopo il calcolo; calcola di nuovo la disposizione"
     },
     "tr": {
+        "lib.sort": "Kaynakları sırala",
+        "lib.sort_newest": "En yeniler önce",
+        "lib.sort_name": "Ada göre",
+        "lib.sort_recent": "Son açılanlar",
         "lib.favorites": "Favoriler",
         "src.favorite_add": "Favorilere ekle",
         "src.favorite_remove": "Favorilerden çıkar",
@@ -2083,6 +2111,10 @@ EXTRA_STRINGS = {
         "err.stl_changed": "hesaplamadan sonra bir STL değişti; yerleşimi yeniden hesaplayın"
     },
     "ja": {
+        "lib.sort": "ソースの並べ替え",
+        "lib.sort_newest": "新しい順",
+        "lib.sort_name": "名前順",
+        "lib.sort_recent": "最近開いた順",
         "lib.favorites": "お気に入り",
         "src.favorite_add": "お気に入りに追加",
         "src.favorite_remove": "お気に入りから削除",
@@ -2360,6 +2392,10 @@ EXTRA_STRINGS = {
         "err.stl_changed": "計算後に STL が変わりました。配置を計算し直してください"
     },
     "zh_CN": {
+        "lib.sort": "来源排序",
+        "lib.sort_newest": "最新优先",
+        "lib.sort_name": "按名称",
+        "lib.sort_recent": "最近打开",
         "lib.favorites": "收藏",
         "src.favorite_add": "添加到收藏",
         "src.favorite_remove": "取消收藏",
@@ -2886,6 +2922,7 @@ body button.more{width:calc(100% - 4px);margin:10px 2px 4px;justify-content:flex
   <div class="card-head"><h2 data-i18n="lib.title">Library</h2><span id="libCount" class="count">0</span></div>
   <div class="search"><svg class="ic"><use href="#i-search"/></svg><input id="filter" data-i18n-ph="lib.search" placeholder="Search by name"></div>
   <div class="rootbar" id="rootBar" hidden><select id="rootFilter" data-i18n-title="lib.folder_tip" title="Show the sources of one folder only"></select></div>
+  <div class="rootbar"><select id="librarySort" data-i18n-title="lib.sort" title="Sort sources" aria-label="Sort sources"><option value="newest" data-i18n="lib.sort_newest">Newest first</option><option value="name" data-i18n="lib.sort_name">By name</option><option value="recent" data-i18n="lib.sort_recent">Recently opened</option></select></div>
   <div class="chips" id="kindChips"><button class="chip on" data-kind="all" data-i18n="lib.all">All</button><button class="chip" data-kind="new"><span data-i18n="lib.new">New</span><span id="newCount" class="n"></span></button><button class="chip" data-kind="zip">ZIP</button><button class="chip" data-kind="folder" data-i18n="lib.folders">Folders</button><button id="addedChip" class="chip" data-kind="added" data-i18n="lib.added" hidden>Added</button><button id="favoritesChip" class="chip" aria-pressed="false" data-i18n="lib.favorites">Favorites</button><button id="markSeen" class="chip ghost end" data-i18n="lib.mark_seen" hidden>Mark all as seen</button></div>
   <div id="archives" class="list"></div>
  </section>
@@ -2970,7 +3007,7 @@ const PALETTE=['#14b8a6','#6366f1','#f59e0b','#ec4899','#0ea5e9','#84cc16','#a85
 const icon=n=>`<svg class="ic"><use href="#i-${n}"/></svg>`;
 function t(key,values={}){return String(S.strings[key]??key).replace(/\{(\w+)\}/g,(m,k)=>values[k]??m)}
 function plural(key,n){const forms=t(key).split('|');let i=(S.lang==='fr'?n<=1:n===1)?0:forms.length-1;if(S.lang==='ru'&&forms.length===3)i=n%10===1&&n%100!==11?0:n%10>=2&&n%10<=4&&(n%100<12||n%100>14)?1:2;return forms[i].replace('{n}',n)}
-function applyStrings(){document.documentElement.lang=locale();document.querySelectorAll('[data-i18n]').forEach(el=>el.textContent=t(el.dataset.i18n));document.querySelectorAll('[data-i18n-ph]').forEach(el=>el.placeholder=t(el.dataset.i18nPh));document.querySelectorAll('[data-i18n-title]').forEach(el=>el.title=t(el.dataset.i18nTitle))}
+function applyStrings(){document.documentElement.lang=locale();document.querySelectorAll('[data-i18n]').forEach(el=>el.textContent=t(el.dataset.i18n));document.querySelectorAll('[data-i18n-ph]').forEach(el=>el.placeholder=t(el.dataset.i18nPh));document.querySelectorAll('[data-i18n-title]').forEach(el=>el.title=t(el.dataset.i18nTitle));$('librarySort').setAttribute('aria-label',t('lib.sort'))}
 function send(type,extra={}){orca.postMessage({type,...extra})}
 function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function locale(){return {ru:'ru-RU',de:'de-DE',fr:'fr-FR',es:'es-ES',pt_BR:'pt-BR',it:'it-IT',tr:'tr-TR',ja:'ja-JP',zh_CN:'zh-CN'}[S.lang]||'en-US'}
@@ -3019,11 +3056,11 @@ const THEME_MODES={parchment:'light',terracotta:'light',sage:'light',blueprint:'
 function applyTheme(name){const h=document.documentElement,mode=THEME_MODES[name];if(mode){h.dataset.ppTheme=name;h.dataset.ppMode=mode}else{delete h.dataset.ppTheme;delete h.dataset.ppMode}
  if(S.mesh)renderMesh();if(S.plan)renderPlan(S.plan)}
 function isDarkUi(){const h=document.documentElement;return h.dataset.ppMode?h.dataset.ppMode==='dark':h.dataset.orcaTheme==='dark'}
-function applyConfig(c){S.config=c||{};$('orcaOrient').checked=!!S.config.orca_orient;$('checkOnOpen').checked=S.config.check_on_open!==false;$('recursive').checked=S.config.recursive!==false;$('gpuPreview').checked=S.config.gpu_preview!==false;const types=S.config.model_types||['stl','step','3mf'];for(const [k,id] of [['stl','modelStl'],['step','modelStep'],['3mf','model3mf']]){$(id).checked=types.includes(k);$(id).parentElement.classList.toggle('on',types.includes(k))}if(S.config.margin_mm!=null)$('margin').value=S.config.margin_mm;$('language').value=S.config.language||'auto';$('theme').value=THEME_MODES[S.config.theme]?S.config.theme:'orca';applyTheme($('theme').value);setMode(S.config.arrange_mode||'own',false);renderFolders()}
+function applyConfig(c){S.config=c||{};$('librarySort').value=S.config.library_sort||'newest';$('orcaOrient').checked=!!S.config.orca_orient;$('checkOnOpen').checked=S.config.check_on_open!==false;$('recursive').checked=S.config.recursive!==false;$('gpuPreview').checked=S.config.gpu_preview!==false;const types=S.config.model_types||['stl','step','3mf'];for(const [k,id] of [['stl','modelStl'],['step','modelStep'],['3mf','model3mf']]){$(id).checked=types.includes(k);$(id).parentElement.classList.toggle('on',types.includes(k))}if(S.config.margin_mm!=null)$('margin').value=S.config.margin_mm;$('language').value=S.config.language||'auto';$('theme').value=THEME_MODES[S.config.theme]?S.config.theme:'orca';applyTheme($('theme').value);setMode(S.config.arrange_mode||'own',false);renderFolders()}
 function when(sec){const d=new Date(sec*1000),hm=d.toLocaleTimeString(locale(),{hour:'2-digit',minute:'2-digit'});return d.toDateString()===new Date().toDateString()?hm:d.toLocaleDateString(locale(),{day:'numeric',month:'short'})+' '+hm}
 function folderMeta(f){if(!f||f.checked==null)return esc(t('folders.never'));if(f.missing)return `<span class="warn">${esc(t('folders.missing'))}</span>`;if(f.unreadable)return `<span class="warn">${esc(t('folders.unreadable'))}</span>`;const out=[esc(t('folders.stats',{sources:plural('folders.sources',f.sources||0),time:when(f.checked)}))];if(f.new)out.push(`<b>${esc(t('folders.new',{n:f.new}))}</b>`);if(f.other)out.push(esc(t('folders.other',{n:f.other})));if(f.empty)out.push(esc(t('folders.empty',{n:f.empty})));if(f.skipped)out.push(`<span class="warn">${esc(t('folders.skipped',{n:f.skipped}))}</span>`);if(f.truncated)out.push(`<span class="warn">${esc(t('folders.truncated',{n:f.truncated}))}</span>`);return out.join(' · ')}
 function renderFolders(){const folders=S.config.folders||[],info=p=>S.folders.find(f=>f.path===p&&f.origin==='watched'),added=S.folders.find(f=>f.origin==='added');let html=folders.length?folders.map(p=>`<div class="folder">${icon('folder')}<div class="p">${esc(p)}<div class="fm">${folderMeta(info(p))}</div></div><button class="icon ghost" title="${esc(t('folders.remove'))}" data-remove="${esc(p)}">${icon('x')}</button></div>`).join(''):`<div class="muted">${esc(t('folders.none'))}</div>`;if(added)html+=`<div class="folder added">${icon('plus')}<div class="p">${esc(t('folders.added'))}<div class="fm">${folderMeta(added)} · ${esc(t('folders.added_note'))}</div></div></div>`;$('folderList').innerHTML=html;document.querySelectorAll('[data-remove]').forEach(b=>b.onclick=()=>{if(S.busy)return;S.scanning=true;setBusy(true);send('remove_folder',{path:b.dataset.remove})})}
-function saveUiSettings(){S.config.orca_orient=$('orcaOrient').checked;S.config.check_on_open=$('checkOnOpen').checked;S.config.recursive=$('recursive').checked;S.config.gpu_preview=$('gpuPreview').checked;S.config.model_types=['stl','step','3mf'].filter(k=>$(k==='stl'?'modelStl':k==='step'?'modelStep':'model3mf').checked);S.config.margin_mm=Math.max(0,Math.min(20,Number($('margin').value)||0));S.config.arrange_mode=S.mode;S.config.language=$('language').value;S.config.theme=$('theme').value;send('save_settings',{config:S.config})}
+function saveUiSettings(){S.config.library_sort=$('librarySort').value;S.config.orca_orient=$('orcaOrient').checked;S.config.check_on_open=$('checkOnOpen').checked;S.config.recursive=$('recursive').checked;S.config.gpu_preview=$('gpuPreview').checked;S.config.model_types=['stl','step','3mf'].filter(k=>$(k==='stl'?'modelStl':k==='step'?'modelStep':'model3mf').checked);S.config.margin_mm=Math.max(0,Math.min(20,Number($('margin').value)||0));S.config.arrange_mode=S.mode;S.config.language=$('language').value;S.config.theme=$('theme').value;send('save_settings',{config:S.config})}
 
 /* printer */
 function setProfile(p){S.profile=p||null;if(!p||p.error){$('printer').innerHTML=`<span class="pill warn">${esc(t('printer.unreadable'))}</span><span class="name muted">${esc(p&&p.error||'')}</span>`;return}const s=p.size||{};$('printer').innerHTML=`<span class="name" title="${esc(p.name)}">${esc(p.name||'—')}</span><span class="spec"><span class="pill accent">${fmt(s.x)} × ${fmt(s.y)} ${esc(t('unit.mm'))}</span><span class="pill">Z ${fmt(p.height)}</span>${p.exclusions?`<span class="pill warn" title="${esc(t('printer.zones_tip'))}">${esc(t('printer.zones'))}</span>`:''}</span>`;if(S.mesh)renderMesh()}
@@ -3035,7 +3072,11 @@ function sourceRow(a){const badges=a.type_counts?Object.entries(a.type_counts).m
 function renderRoots(){const roots=(S.folders||[]).filter(f=>f.path),sel=$('rootFilter');if(S.root&&!roots.some(f=>f.path===S.root))S.root='';
  $('rootBar').hidden=roots.length<2;if(roots.length<2)return;const n=p=>S.archives.filter(x=>x.root===p&&x.likely!==false).length,base=p=>p.replace(/[\\/]+$/,'').split(/[\\/]/).pop()||p;
  sel.innerHTML=`<option value="">${esc(t('lib.all_folders'))} (${S.archives.filter(x=>x.likely!==false).length})</option>`+roots.map(f=>`<option value="${esc(f.path)}" title="${esc(f.path)}"${f.path===S.root?' selected':''}>${esc(f.origin==='added'?t('folders.added'):base(f.path))} (${n(f.path)})</option>`).join('');sel.value=S.root||''}
-function renderArchives(){const q=$('filter').value.trim().toLowerCase();renderRoots();const match=x=>(!S.favoritesOnly||x.favorite)&&(!S.root||x.root===S.root)&&(S.kind==='all'||(S.kind==='new'?x.new:S.kind==='added'?x.added:x.kind===S.kind||(S.kind==='folder'&&x.kind==='file')));const found=S.archives.filter(x=>x.name.toLowerCase().includes(q)&&match(x));
+// Return a copy: changing the order must not mutate the source list or the current selection.
+function sortedSources(sources,order,lang){const compare=new Intl.Collator(lang,{numeric:true,sensitivity:'base'}).compare;
+ const newest=(a,b)=>(Number(b.time)||0)-(Number(a.time)||0),names=(a,b)=>compare(a.name||'',b.name||'');
+ return sources.slice().sort((a,b)=>(order==='name'?names(a,b):order==='recent'?(Number(b.last_opened)||0)-(Number(a.last_opened)||0):0)||newest(a,b)||names(a,b)||compare(a.path||'',b.path||''))}
+function renderArchives(){const q=$('filter').value.trim().toLowerCase();renderRoots();const match=x=>(!S.favoritesOnly||x.favorite)&&(!S.root||x.root===S.root)&&(S.kind==='all'||(S.kind==='new'?x.new:S.kind==='added'?x.added:x.kind===S.kind||(S.kind==='folder'&&x.kind==='file')));const found=sortedSources(S.archives.filter(x=>x.name.toLowerCase().includes(q)&&match(x)),S.config.library_sort,locale());
  /* a search looks through everything; otherwise archives whose names don't look like models wait in a collapsed group */
  const main=q||S.favoritesOnly?found:found.filter(x=>x.likely!==false),rest=q||S.favoritesOnly?[]:found.filter(x=>x.likely===false);const fresh=S.archives.filter(x=>x.new).length;
  $('favoritesChip').classList.toggle('on',S.favoritesOnly);$('favoritesChip').setAttribute('aria-pressed',String(S.favoritesOnly));
@@ -3146,6 +3187,7 @@ $('turnAll').onclick=()=>{if(!S.busy)send('turn_all')};$('orcaOrient').onchange=
 $('scan').onclick=requestScan;$('filter').oninput=renderArchives;$('rootFilter').onchange=()=>{S.root=$('rootFilter').value;renderArchives()};$('markSeen').onclick=()=>send('mark_seen');
 document.querySelectorAll('#kindChips [data-kind]').forEach(b=>b.onclick=()=>{S.kind=b.dataset.kind;document.querySelectorAll('#kindChips [data-kind]').forEach(x=>x.classList.toggle('on',x===b));renderArchives()});
 $('favoritesChip').onclick=()=>{S.favoritesOnly=!S.favoritesOnly;renderArchives()};
+$('librarySort').onchange=()=>{saveUiSettings();renderArchives()};
 for(const id of ['checkOnOpen','recursive'])$(id).onchange=saveUiSettings;
 $('gpuPreview').onchange=()=>{saveUiSettings();glClear();if(S.mesh&&S.previewIndex>=0)send('preview_part',{index:S.previewIndex,max_facets:previewBudget()});else renderMesh()};
 for(const id of ['modelStl','modelStep','model3mf'])$(id).onchange=()=>{$(id).parentElement.classList.toggle('on',$(id).checked);saveUiSettings()};
@@ -5269,6 +5311,8 @@ class PlatePilotPage(orca.pages.PagesPluginCapabilityBase):
             config["language"] = "auto"
         if config.get("theme") not in THEMES:
             config["theme"] = "orca"
+        if config.get("library_sort") not in ("newest", "name", "recent"):
+            config["library_sort"] = "newest"
         return config
 
     def get_default_config(self):
@@ -5462,6 +5506,9 @@ class PlatePilotPage(orca.pages.PagesPluginCapabilityBase):
         favorites = self._library().get("favorites", {})
         if not isinstance(favorites, dict):
             favorites = {}
+        opened = self._library().get("last_opened", {})
+        if not isinstance(opened, dict):
+            opened = {}
         enabled_types = set(config.get("model_types", ["stl", "step", "3mf"]))
         visible = []
         for row in getattr(self, "_rows", []):
@@ -5474,6 +5521,8 @@ class PlatePilotPage(orca.pages.PagesPluginCapabilityBase):
                 continue
             item = {k: row.get(k) for k in ("kind", "name", "path", "count", "size", "root", "warning", "new", "added", "likely", "time")}
             item["favorite"] = bool(favorites.get(_folder_key(row["path"])))
+            last_opened = opened.get(_folder_key(row["path"]), 0)
+            item["last_opened"] = last_opened if isinstance(last_opened, (int, float)) and math.isfinite(last_opened) and last_opened >= 0 else 0
             item["type_counts"] = None if counts is None else {MODEL_TYPE_LABELS[t]: counts.get(t, 0) for t in MODEL_TYPE_LABELS if t in enabled_types and counts.get(t, 0)}
             visible.append(item)
         visible.sort(key=lambda item: -(item.get("time") or 0))   # newest first
@@ -5543,6 +5592,11 @@ class PlatePilotPage(orca.pages.PagesPluginCapabilityBase):
         self._open_parts = parts
         self._advice, self._turns, self._turned = {}, {}, {}
         if row is not None and mark_seen:
+            # Only a successful explicit open counts, not scans, stars or import previews.
+            library = self._library()
+            if not isinstance(library.get("last_opened"), dict):
+                library["last_opened"] = {}
+            library["last_opened"][_folder_key(row["path"])] = time.time()
             self._mark_seen([row])
         self.post_message({"type": "archive", "path": path, "kind": kind, "name": os.path.basename(path), "parts": parts,
                            "added": self._is_added(path)})
@@ -6111,6 +6165,8 @@ class PlatePilotPage(orca.pages.PagesPluginCapabilityBase):
                 config["language"] = language if language in ("auto",) + LANGUAGES else "auto"
                 theme = incoming.get("theme", config.get("theme", "orca"))
                 config["theme"] = theme if theme in THEMES else "orca"
+                library_sort = incoming.get("library_sort", config["library_sort"])
+                config["library_sort"] = library_sort if library_sort in ("newest", "name", "recent") else "newest"
                 incoming_types = incoming.get("model_types", config.get("model_types", ["stl", "step", "3mf"]))
                 if not isinstance(incoming_types, (list, tuple, set)):
                     incoming_types = ["stl", "step", "3mf"]

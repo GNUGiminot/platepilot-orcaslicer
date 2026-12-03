@@ -8,6 +8,8 @@ PlatePilot is an [OrcaSlicer](https://github.com/OrcaSlicer/OrcaSlicer) plugin f
 
 ## Features
 
+- **Library sorting.** Choose Newest first, By name (Part 2 before Part 10) or Recently opened. The order and opening history are saved between sessions; sorting works with all library filters.
+
 - **Favorites.** Star frequently used archives, model folders and individual files. The Favorites filter works with name search, type and watched-folder filters; stars are saved between OrcaSlicer sessions.
 
 - **Model library.** Watches folders, finds ZIP archives and unpacked folders with STL, STEP and 3MF files, marks what is new since the last check (files you drop or paste included) and lists the newest first. Each folder shows a short summary: how many sources, how many are new, when it was checked. Search, filter by type or by folder, hide sources you don't need (the files stay on disk). Model files lying in the watched folder itself, as browsers save downloads, are listed one by one, each its own source.
@@ -111,6 +113,8 @@ Publishing a GitHub release builds the wheel and uploads it to Orca Cloud throug
 PlatePilot — плагин для [OrcaSlicer](https://github.com/OrcaSlicer/OrcaSlicer) для тех, кто скачивает модели наборами: ZIP-архивами с Printables, Thingiverse и Patreon или папками STL. Плагин превращает папки загрузок в библиотеку моделей. Вы выбираете нужные детали, PlatePilot раскладывает их на столько столов, сколько нужно, и проект открывается во вкладке **«Подготовка»** со всеми столами.
 
 ## Возможности
+
+- **Сортировка библиотеки.** Выбирайте «Сначала новые», «По названию» (Part 2 перед Part 10) или «Недавно открытые». Порядок и история открытий сохраняются между запусками; сортировка работает вместе со всеми фильтрами библиотеки.
 
 - **Избранное.** Отмечайте звёздочкой часто используемые архивы, папки моделей и отдельные файлы. Фильтр «Избранное» работает вместе с поиском, типом источника и выбором папки; отметки сохраняются после перезапуска OrcaSlicer.
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.7
+
+- **Library sorting.** Choose **Newest first**, **By name** or **Recently opened** above the source filters. Names sort naturally (Part 2 before Part 10); sorting works with Favorites, name search, source type and watched-folder filters. The chosen order and successful source-opening history are saved between OrcaSlicer sessions. Sources without opening history follow recently opened ones, newest first. Refreshing the library or starring a source does not mark it as opened.
+
 ## 0.10.6
 
 - **Favorite sources.** Star frequently used archives, model folders or individual model files and find them with the **Favorites** filter. Favorites are saved between OrcaSlicer sessions, stay selected when sources are refreshed, and work together with name search, source type and watched-folder filters. Starring a source does not open it or change its files.
