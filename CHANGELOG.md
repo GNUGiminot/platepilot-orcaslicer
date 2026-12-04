@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.11.2
+
+- Use one recursive read grant per watched folder. Add the folder’s `/*` path to Orca’s PlatePilot read permissions and mark the folder in PlatePilot Settings. Each folder shows a ready-to-copy permission path. The plugin then reads original files with that grant and only writes to its own cache.
+- Index folders with recursive read access. Refresh reuses unchanged listings, checks existing model timestamps and sizes, and detects added and removed models. Full refresh rebuilds the index.
+
+- Scan each watched folder tree as one Orca operation. Skip common driver directories, symlinks, junctions and online-only placeholders.
+- Reuse a single watched-folder permission for copying selected model files into PlatePilot’s cache. ZIP previews and opening reuse the same copy. Cached previews can appear without reading the originals.
+- Keep original STEP and AMF paths when refreshing the opened parts list. Report declined folder scans without interrupting other watched folders. Full refresh retries them.
+
 ## 0.11.1
 
 - Fixed PlatePilot activation in OrcaSlicer 2.5.3. The library no longer tries to read its saved folders while Orca registers the plugin.

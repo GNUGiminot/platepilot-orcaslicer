@@ -4,13 +4,14 @@
 # name = "PlatePilot"
 # description = "Model library for STL bundles: preview parts on the active printer bed, arrange them on several plates and open the project in Prepare."
 # author = "GNUGiminot"
-# version = "0.11.1"
+# version = "0.11.2"
 # ///
 
 """PlatePilot: an OrcaSlicer plugin that browses STL bundles and sends arranged multi-plate projects to Prepare."""
 
 from array import array
 import base64
+import codecs
 import hashlib
 import io
 import itertools
@@ -20,6 +21,7 @@ import os
 import re
 import shutil
 import struct
+import stat as file_stat
 import subprocess
 import sys
 import time
@@ -30,8 +32,12 @@ import zipfile
 
 import orca
 
+# ZIP names without the UTF-8 flag use CP437. Resolve the codec before audited
+# callbacks so its first import cannot ask Orca to write a bytecode cache.
+codecs.lookup("cp437")
 
-VERSION = "0.11.1"
+
+VERSION = "0.11.2"
 # Support: the author's donation bot @GiminotDonateBot (Telegram Stars), project "platepilot".
 # The page only sends an amount; the link always comes from these tables.
 DONATE_BOT = "GiminotDonateBot"
@@ -153,7 +159,7 @@ STRINGS = {
     "view.front": ("Front", "Спереди"),
     "btn.send_selected": ("Selected to Prepare", "Выбранное в «Подготовку»"),
     "warn.native_open": ("Open this format in Orca to preserve its original data.", "Откройте этот формат в Orca с сохранением исходных данных."),
-    "lib.scan_note": ("Refresh reuses unchanged folder listings. Full refresh checks skipped folders again. Cloud-only files are skipped.", "Обновление использует индекс папок. Полная проверка заново проверяет пропущенные папки. Облачные файлы без локальной копии пропускаются."),
+    "lib.scan_note": ("Refresh lists model names. Full refresh retries folders that were skipped. Online-only files are skipped.", "Обновление ищет модели по именам. Полная проверка повторно проверяет пропущенные папки. Файлы без локальной копии пропускаются."),
     "lib.sort": ("Sort sources", "Сортировка источников"),
     "lib.sort_newest": ("Newest first", "Сначала новые"),
     "lib.sort_name": ("By name", "По названию"),
@@ -215,8 +221,7 @@ STRINGS = {
     "drawer.scan": ("Scanning", "Сканирование"),
     "drawer.recursive": ("Search subfolders", "Искать в подпапках"),
     "drawer.check_on_open": ("Check folders when PlatePilot opens", "Проверять папки при открытии PlatePilot"),
-    "drawer.audit_note": ("Orca asks once before PlatePilot looks into a watched folder, and once for each archive or model folder you open. Files you drop into PlatePilot need no permission.",
-                          "Orca один раз спросит разрешение на просмотр отслеживаемой папки и по одному разу — на каждый архив или папку с моделями, которые вы откроете. Файлам, перетащенным в PlatePilot, разрешения не нужны."),
+    "drawer.audit_note": ("Orca remembers permission to scan each watched folder. The first model or thumbnail from that folder may request permission to copy selected files into PlatePilot’s cache. Originals stay in place.", "Orca запоминает разрешение на просмотр каждой отслеживаемой папки. При первом открытии модели или миниатюры из неё Orca может отдельно спросить разрешение на копирование выбранных файлов в кэш PlatePilot. Оригиналы остаются на месте."),
     "drawer.preview": ("3D preview", "3D-просмотр"),
     "drawer.gpu_preview": ("Draw with the graphics card (WebGL)", "Рисовать видеокартой (WebGL)"),
     "drawer.gpu_note": ("Shows parts of up to 250 000 facets in full and turns smoothly. If the preview looks wrong, turn it off: the simple mode draws up to 30 000 facets.",
@@ -340,6 +345,10 @@ STRINGS = {
     "plan.prev": ("Previous plate", "Предыдущий стол"),
     "plan.next": ("Next plate", "Следующий стол"),
     "plan.close": ("Close", "Закрыть"),
+    "folders.grant_copy": ("Copy permission path", "Скопировать путь для разрешения"),
+    "folders.grant_copied": ("Copied", "Скопировано"),
+    "folders.tree_read": ("Recursive read enabled in Orca", "Чтение с подпапками разрешено в Orca"),
+    "folders.tree_read_help": ("For one permission per tree, add the path ending in /* under Orca Plugins → PlatePilot → Permissions → File system read, then check the corresponding box below.", "Для одного разрешения на всё дерево добавьте путь с /* в Orca: Плагины → PlatePilot → Разрешения → Чтение файловой системы. Затем отметьте нужную папку ниже."),
     "folders.none": ("No folders yet.", "Папки ещё не добавлены."),
     "folders.remove": ("Stop watching", "Перестать отслеживать"),
     "folders.sources": ("{n} source|{n} sources", "{n} источник|{n} источника|{n} источников"),
@@ -452,6 +461,10 @@ _LANG = "en"
 # here shows in English. Names of Orca's own tabs and buttons follow Orca's translations.
 EXTRA_STRINGS = {
     "de": {
+        "folders.grant_copy": "Berechtigungspfad kopieren",
+        "folders.grant_copied": "Kopiert",
+        "folders.tree_read": "Ordnerbaum in Orca zum Lesen freigegeben",
+        "folders.tree_read_help": "Fügen Sie unter Orca → Plugins → PlatePilot → Berechtigungen → Dateisystem lesen den Pfad mit /* hinzu und aktivieren Sie das passende Kästchen.",
         "cat.all": "Alle Kategorien",
         "cat.none": "Ohne Kategorie",
         "cat.manage": "Kategorien",
@@ -478,7 +491,7 @@ EXTRA_STRINGS = {
         "view.front": "Vorne",
         "btn.send_selected": "Auswahl an Vorbereiten senden",
         "warn.native_open": "Öffnen Sie dieses Format in Orca, um die Originaldaten zu behalten.",
-        "lib.scan_note": "Die Aktualisierung verwendet unveränderte Ordnerlisten erneut. Die vollständige Aktualisierung prüft übersprungene Ordner. Reine Onlinedateien werden übersprungen.",
+        "lib.scan_note": "Die Aktualisierung sucht nach Modellnamen. Eine vollständige Aktualisierung prüft übersprungene Ordner erneut. Reine Onlinedateien werden übersprungen.",
         "lib.sort": "Quellen sortieren",
         "lib.sort_newest": "Neueste zuerst",
         "lib.sort_name": "Nach Namen",
@@ -549,7 +562,7 @@ EXTRA_STRINGS = {
         "drawer.scan": "Durchsuchen",
         "drawer.recursive": "Unterordner durchsuchen",
         "drawer.check_on_open": "Ordner beim Öffnen von PlatePilot prüfen",
-        "drawer.audit_note": "Orca fragt einmal, bevor PlatePilot in einen überwachten Ordner schaut, und einmal für jedes Archiv oder jeden Modellordner, den Sie öffnen. In PlatePilot gezogene Dateien brauchen keine Berechtigung.",
+        "drawer.audit_note": "Orca merkt sich die Berechtigung pro überwachtem Ordner. Beim ersten Modell oder Vorschaubild kann Orca das Kopieren ausgewählter Dateien in den Cache von PlatePilot abfragen. Die Originale bleiben unverändert.",
         "drawer.preview": "3D-Vorschau",
         "drawer.gpu_preview": "Mit der Grafikkarte zeichnen (WebGL)",
         "drawer.gpu_note": "Zeigt Teile mit bis zu 250 000 Facetten vollständig und dreht sie flüssig. Wenn die Vorschau falsch aussieht, schalten Sie es aus: Der einfache Modus zeichnet bis zu 30 000 Facetten.",
@@ -760,6 +773,10 @@ EXTRA_STRINGS = {
         "err.stl_changed": "eine STL hat sich nach der Berechnung geändert; berechnen Sie die Anordnung erneut"
     },
     "fr": {
+        "folders.grant_copy": "Copier le chemin d’autorisation",
+        "folders.grant_copied": "Copié",
+        "folders.tree_read": "Lecture récursive autorisée dans Orca",
+        "folders.tree_read_help": "Ajoutez le chemin terminé par /* dans Orca → Plugins → PlatePilot → Autorisations → Lecture du système de fichiers, puis cochez la case du dossier.",
         "cat.all": "Toutes les catégories",
         "cat.none": "Sans catégorie",
         "cat.manage": "Catégories",
@@ -786,7 +803,7 @@ EXTRA_STRINGS = {
         "view.front": "Face",
         "btn.send_selected": "Envoyer la sélection à Préparer",
         "warn.native_open": "Ouvrez ce format dans Orca pour conserver ses données d’origine.",
-        "lib.scan_note": "L’actualisation réutilise les listes de dossiers inchangées. L’actualisation complète vérifie les dossiers ignorés. Les fichiers uniquement en ligne sont ignorés.",
+        "lib.scan_note": "L’actualisation recherche les noms de modèles. L’actualisation complète vérifie les dossiers ignorés. Les fichiers uniquement en ligne sont ignorés.",
         "lib.sort": "Trier les sources",
         "lib.sort_newest": "Plus récentes d’abord",
         "lib.sort_name": "Par nom",
@@ -857,7 +874,7 @@ EXTRA_STRINGS = {
         "drawer.scan": "Analyse",
         "drawer.recursive": "Chercher dans les sous-dossiers",
         "drawer.check_on_open": "Vérifier les dossiers à l’ouverture de PlatePilot",
-        "drawer.audit_note": "Orca demande une fois avant que PlatePilot regarde dans un dossier surveillé, et une fois pour chaque archive ou dossier de modèles que vous ouvrez. Les fichiers déposés dans PlatePilot ne demandent aucune autorisation.",
+        "drawer.audit_note": "Orca mémorise l’autorisation pour chaque dossier surveillé. Au premier modèle ou aperçu, Orca peut demander de copier les fichiers sélectionnés dans le cache de PlatePilot. Les originaux restent en place.",
         "drawer.preview": "Aperçu 3D",
         "drawer.gpu_preview": "Dessiner avec la carte graphique (WebGL)",
         "drawer.gpu_note": "Affiche entièrement les pièces jusqu’à 250 000 facettes et les tourne en douceur. Si l’aperçu semble faux, désactivez-le : le mode simple dessine jusqu’à 30 000 facettes.",
@@ -1068,6 +1085,10 @@ EXTRA_STRINGS = {
         "err.stl_changed": "un STL a changé après le calcul ; recalculez la disposition"
     },
     "es": {
+        "folders.grant_copy": "Copiar ruta de permisos",
+        "folders.grant_copied": "Copiado",
+        "folders.tree_read": "Lectura recursiva autorizada en Orca",
+        "folders.tree_read_help": "Añade la ruta terminada en /* en Orca → Plugins → PlatePilot → Permisos → Lectura del sistema de archivos y marca la carpeta correspondiente.",
         "cat.all": "Todas las categorías",
         "cat.none": "Sin categoría",
         "cat.manage": "Categorías",
@@ -1094,7 +1115,7 @@ EXTRA_STRINGS = {
         "view.front": "Frontal",
         "btn.send_selected": "Enviar selección a Preparar",
         "warn.native_open": "Abre este formato en Orca para conservar sus datos originales.",
-        "lib.scan_note": "La actualización reutiliza las listas de carpetas sin cambios. La actualización completa comprueba las carpetas omitidas. Se omiten los archivos solo en línea.",
+        "lib.scan_note": "La actualización busca modelos por nombre. La actualización completa vuelve a comprobar las carpetas omitidas. Se omiten los archivos solo en línea.",
         "lib.sort": "Ordenar fuentes",
         "lib.sort_newest": "Más recientes primero",
         "lib.sort_name": "Por nombre",
@@ -1165,7 +1186,7 @@ EXTRA_STRINGS = {
         "drawer.scan": "Búsqueda",
         "drawer.recursive": "Buscar en subcarpetas",
         "drawer.check_on_open": "Revisar las carpetas al abrir PlatePilot",
-        "drawer.audit_note": "Orca pregunta una vez antes de que PlatePilot mire en una carpeta vigilada, y una vez por cada archivo o carpeta de modelos que abras. Los archivos que sueltas en PlatePilot no necesitan permiso.",
+        "drawer.audit_note": "Orca recuerda el permiso de cada carpeta vigilada. Al abrir el primer modelo o miniatura, Orca puede pedir permiso para copiar los archivos seleccionados a la caché. Los originales se quedan en su sitio.",
         "drawer.preview": "Vista previa 3D",
         "drawer.gpu_preview": "Dibujar con la tarjeta gráfica (WebGL)",
         "drawer.gpu_note": "Muestra completas las piezas de hasta 250 000 facetas y las gira con fluidez. Si la vista previa se ve mal, desactívalo: el modo simple dibuja hasta 30 000 facetas.",
@@ -1376,6 +1397,10 @@ EXTRA_STRINGS = {
         "err.stl_changed": "un STL cambió después del cálculo; vuelve a calcular la distribución"
     },
     "pt_BR": {
+        "folders.grant_copy": "Copiar caminho da permissão",
+        "folders.grant_copied": "Copiado",
+        "folders.tree_read": "Leitura recursiva autorizada no Orca",
+        "folders.tree_read_help": "Adicione o caminho terminado em /* em Orca → Plugins → PlatePilot → Permissões → Leitura do sistema de arquivos e marque a pasta correspondente.",
         "cat.all": "Todas as categorias",
         "cat.none": "Sem categoria",
         "cat.manage": "Categorias",
@@ -1402,7 +1427,7 @@ EXTRA_STRINGS = {
         "view.front": "Frontal",
         "btn.send_selected": "Enviar seleção para Preparar",
         "warn.native_open": "Abra este formato no Orca para preservar os dados originais.",
-        "lib.scan_note": "A atualização reutiliza as listas de pastas sem alterações. A atualização completa verifica pastas ignoradas. Arquivos apenas online são ignorados.",
+        "lib.scan_note": "A atualização busca modelos pelo nome. A atualização completa verifica novamente as pastas ignoradas. Arquivos apenas online são ignorados.",
         "lib.sort": "Ordenar fontes",
         "lib.sort_newest": "Mais recentes primeiro",
         "lib.sort_name": "Por nome",
@@ -1473,7 +1498,7 @@ EXTRA_STRINGS = {
         "drawer.scan": "Busca",
         "drawer.recursive": "Buscar em subpastas",
         "drawer.check_on_open": "Verificar as pastas ao abrir o PlatePilot",
-        "drawer.audit_note": "O Orca pergunta uma vez antes de o PlatePilot olhar uma pasta monitorada, e uma vez para cada arquivo compactado ou pasta de modelos que você abrir. Arquivos soltos no PlatePilot não precisam de permissão.",
+        "drawer.audit_note": "O Orca lembra a permissão por pasta monitorada. Ao abrir o primeiro modelo ou miniatura, o Orca pode pedir permissão para copiar os arquivos selecionados para o cache. Os originais ficam no lugar.",
         "drawer.preview": "Pré-visualização 3D",
         "drawer.gpu_preview": "Desenhar com a placa de vídeo (WebGL)",
         "drawer.gpu_note": "Mostra completas as peças de até 250 000 facetas e gira com suavidade. Se a pré-visualização parecer errada, desligue: o modo simples desenha até 30 000 facetas.",
@@ -1684,6 +1709,10 @@ EXTRA_STRINGS = {
         "err.stl_changed": "um STL mudou depois do cálculo; calcule o layout de novo"
     },
     "it": {
+        "folders.grant_copy": "Copia percorso di autorizzazione",
+        "folders.grant_copied": "Copiato",
+        "folders.tree_read": "Lettura ricorsiva autorizzata in Orca",
+        "folders.tree_read_help": "Aggiungi il percorso con /* in Orca → Plugin → PlatePilot → Permessi → Lettura file system e seleziona la cartella corrispondente.",
         "cat.all": "Tutte le categorie",
         "cat.none": "Senza categoria",
         "cat.manage": "Categorie",
@@ -1710,7 +1739,7 @@ EXTRA_STRINGS = {
         "view.front": "Frontale",
         "btn.send_selected": "Invia selezione a Prepara",
         "warn.native_open": "Apri questo formato in Orca per conservare i dati originali.",
-        "lib.scan_note": "L’aggiornamento riusa gli elenchi delle cartelle invariate. L’aggiornamento completo controlla le cartelle saltate. I file solo online vengono ignorati.",
+        "lib.scan_note": "L’aggiornamento cerca i modelli per nome. L’aggiornamento completo ricontrolla le cartelle saltate. I file solo online vengono ignorati.",
         "lib.sort": "Ordina le fonti",
         "lib.sort_newest": "Più recenti prima",
         "lib.sort_name": "Per nome",
@@ -1781,7 +1810,7 @@ EXTRA_STRINGS = {
         "drawer.scan": "Ricerca",
         "drawer.recursive": "Cerca nelle sottocartelle",
         "drawer.check_on_open": "Controlla le cartelle all’apertura di PlatePilot",
-        "drawer.audit_note": "Orca chiede una volta prima che PlatePilot guardi in una cartella monitorata, e una volta per ogni archivio o cartella di modelli che apri. I file trascinati in PlatePilot non richiedono permessi.",
+        "drawer.audit_note": "Orca ricorda il permesso per ogni cartella monitorata. Al primo modello o anteprima può chiedere di copiare i file selezionati nella cache. Gli originali rimangono al loro posto.",
         "drawer.preview": "Anteprima 3D",
         "drawer.gpu_preview": "Disegna con la scheda grafica (WebGL)",
         "drawer.gpu_note": "Mostra per intero le parti fino a 250 000 facce e le ruota con fluidità. Se l’anteprima sembra sbagliata, disattivala: la modalità semplice disegna fino a 30 000 facce.",
@@ -1992,6 +2021,10 @@ EXTRA_STRINGS = {
         "err.stl_changed": "uno STL è cambiato dopo il calcolo; calcola di nuovo la disposizione"
     },
     "tr": {
+        "folders.grant_copy": "İzin yolunu kopyala",
+        "folders.grant_copied": "Kopyalandı",
+        "folders.tree_read": "Orca’da alt klasörleri okuma izni verildi",
+        "folders.tree_read_help": "Orca → Eklentiler → PlatePilot → İzinler → Dosya sistemi okuma bölümüne /* ile biten yolu ekleyin ve ilgili kutuyu işaretleyin.",
         "cat.all": "Tüm kategoriler",
         "cat.none": "Kategorisiz",
         "cat.manage": "Kategoriler",
@@ -2018,7 +2051,7 @@ EXTRA_STRINGS = {
         "view.front": "Ön",
         "btn.send_selected": "Seçimi Hazırla’ya gönder",
         "warn.native_open": "Özgün verileri korumak için bu biçimi Orca’da açın.",
-        "lib.scan_note": "Yenileme değişmeyen klasör listelerini kullanır. Tam yenileme atlanan klasörleri denetler. Yalnızca çevrimiçi dosyalar atlanır.",
+        "lib.scan_note": "Yenileme model adlarını arar. Tam yenileme atlanan klasörleri tekrar denetler. Yalnızca çevrimiçi dosyalar atlanır.",
         "lib.sort": "Kaynakları sırala",
         "lib.sort_newest": "En yeniler önce",
         "lib.sort_name": "Ada göre",
@@ -2089,7 +2122,7 @@ EXTRA_STRINGS = {
         "drawer.scan": "Tarama",
         "drawer.recursive": "Alt klasörlerde ara",
         "drawer.check_on_open": "PlatePilot açılırken klasörleri kontrol et",
-        "drawer.audit_note": "Orca, PlatePilot izlenen bir klasöre bakmadan önce bir kez ve açtığınız her arşiv ya da model klasörü için bir kez sorar. PlatePilot'a sürüklenen dosyalar izin gerektirmez.",
+        "drawer.audit_note": "Orca her izlenen klasör için izni hatırlar. İlk model veya önizleme açıldığında seçili dosyaları önbelleğe kopyalamak için izin isteyebilir. Özgün dosyalar yerinde kalır.",
         "drawer.preview": "3B ön izleme",
         "drawer.gpu_preview": "Ekran kartıyla çiz (WebGL)",
         "drawer.gpu_note": "250 000 yüzeye kadar parçaları tam gösterir ve akıcı döndürür. Ön izleme yanlış görünürse kapatın: basit mod 30 000 yüzeye kadar çizer.",
@@ -2300,6 +2333,10 @@ EXTRA_STRINGS = {
         "err.stl_changed": "hesaplamadan sonra bir STL değişti; yerleşimi yeniden hesaplayın"
     },
     "ja": {
+        "folders.grant_copy": "許可用パスをコピー",
+        "folders.grant_copied": "コピー済み",
+        "folders.tree_read": "Orca でサブフォルダーの読み取りを許可済み",
+        "folders.tree_read_help": "Orca のプラグイン → PlatePilot → 権限 → ファイルシステムの読み取りで /* で終わるパスを追加し、該当するフォルダーにチェックを入れます。",
         "cat.all": "すべてのカテゴリ",
         "cat.none": "未分類",
         "cat.manage": "カテゴリ",
@@ -2326,7 +2363,7 @@ EXTRA_STRINGS = {
         "view.front": "正面",
         "btn.send_selected": "選択したパーツを準備へ送る",
         "warn.native_open": "元のデータを保持するには、この形式を Orca で開きます。",
-        "lib.scan_note": "更新では変更のないフォルダー一覧を再利用します。完全更新ではスキップされたフォルダーも確認します。オンラインのみのファイルはスキップします。",
+        "lib.scan_note": "更新ではモデル名を検索します。完全更新ではスキップされたフォルダーを再確認します。オンラインのみのファイルはスキップします。",
         "lib.sort": "ソースの並べ替え",
         "lib.sort_newest": "新しい順",
         "lib.sort_name": "名前順",
@@ -2397,7 +2434,7 @@ EXTRA_STRINGS = {
         "drawer.scan": "スキャン",
         "drawer.recursive": "サブフォルダーも検索",
         "drawer.check_on_open": "PlatePilot を開いたときにフォルダーを確認",
-        "drawer.audit_note": "PlatePilot が監視フォルダーを見る前に Orca が 1 回、開くアーカイブやモデルフォルダーごとに 1 回確認します。PlatePilot にドロップしたファイルは許可不要です。",
+        "drawer.audit_note": "Orca は監視フォルダーごとの許可を記憶します。最初のモデルやサムネイルを開くとき、選択したファイルをキャッシュへコピーする許可が求められることがあります。元のファイルは移動しません。",
         "drawer.preview": "3D プレビュー",
         "drawer.gpu_preview": "グラフィックカードで描画（WebGL）",
         "drawer.gpu_note": "250 000 面までのパーツを完全に表示し、滑らかに回転します。表示がおかしい場合はオフにしてください：簡易モードは 30 000 面まで描画します。",
@@ -2608,6 +2645,10 @@ EXTRA_STRINGS = {
         "err.stl_changed": "計算後に STL が変わりました。配置を計算し直してください"
     },
     "zh_CN": {
+        "folders.grant_copy": "复制权限路径",
+        "folders.grant_copied": "已复制",
+        "folders.tree_read": "已在 Orca 中授权递归读取",
+        "folders.tree_read_help": "在 Orca → 插件 → PlatePilot → 权限 → 文件系统读取中添加以 /* 结尾的路径，再勾选对应文件夹。",
         "cat.all": "全部分类",
         "cat.none": "未分类",
         "cat.manage": "分类",
@@ -2634,7 +2675,7 @@ EXTRA_STRINGS = {
         "view.front": "正视",
         "btn.send_selected": "将选中零件发送到准备",
         "warn.native_open": "在 Orca 中打开此格式以保留原始数据。",
-        "lib.scan_note": "刷新会复用未变更的目录列表。完整刷新会重新检查跳过的文件夹。仅在线文件会被跳过。",
+        "lib.scan_note": "刷新会按名称查找模型。完整刷新会重新检查跳过的文件夹。仅在线文件会被跳过。",
         "lib.sort": "来源排序",
         "lib.sort_newest": "最新优先",
         "lib.sort_name": "按名称",
@@ -2705,7 +2746,7 @@ EXTRA_STRINGS = {
         "drawer.scan": "扫描",
         "drawer.recursive": "搜索子文件夹",
         "drawer.check_on_open": "打开 PlatePilot 时检查文件夹",
-        "drawer.audit_note": "PlatePilot 查看监视文件夹之前，Orca 会询问一次；你每打开一个压缩包或模型文件夹，也会询问一次。拖入 PlatePilot 的文件无需权限。",
+        "drawer.audit_note": "Orca 会记住每个监视文件夹的权限。首次打开模型或缩略图时，Orca 可能请求将所选文件复制到缓存。原文件保持原位。",
         "drawer.preview": "3D 预览",
         "drawer.gpu_preview": "使用显卡绘制（WebGL）",
         "drawer.gpu_note": "完整显示不超过 250 000 个面的零件，并能流畅旋转。如果预览显示异常，请关闭：简易模式最多绘制 30 000 个面。",
@@ -3221,13 +3262,14 @@ body button.more{width:calc(100% - 4px);margin:10px 2px 4px;justify-content:flex
  <div class="drawer-head"><svg class="ic"><use href="#i-sliders"/></svg><h2 data-i18n="drawer.title">Settings</h2><button id="closeSettings" class="icon ghost" data-i18n-title="drawer.close" title="Close"><svg class="ic"><use href="#i-x"/></svg></button></div>
  <div class="drawer-body">
   <div class="section"><h3 data-i18n="drawer.folders">Watched folders</h3><p data-i18n="drawer.folders_note">PlatePilot looks for ZIP archives and unpacked model folders in them.</p>
+   <p data-i18n="folders.tree_read_help"></p>
    <div id="folderList" class="folders"></div>
    <div class="row"><button id="pickFolder" class="primary"><svg class="ic"><use href="#i-folder"/></svg><span data-i18n="drawer.pick">Choose folder…</span></button><button id="addFiles2"><svg class="ic"><use href="#i-file-plus"/></svg><span data-i18n="btn.add_files">Add files</span></button></div>
    <p id="pasteNote" style="margin:12px 0 6px" data-i18n="drawer.paste">Or paste a folder path:</p>
    <div class="row"><input id="folder" data-i18n-ph="drawer.path_ph" placeholder="Full folder path"><button id="addFolder"><svg class="ic"><use href="#i-plus"/></svg><span data-i18n="drawer.add">Add</span></button></div>
   </div>
   <div class="section"><h3 data-i18n="drawer.formats">Formats</h3><p data-i18n="drawer.formats_note">Sources without the selected formats are hidden.</p>
-   <p class="muted" data-i18n="lib.scan_note"></p><div class="chips" style="padding:0"><label class="chip on" data-type="stl"><input type="checkbox" id="modelStl" hidden checked>STL</label><label class="chip on" data-type="step"><input type="checkbox" id="modelStep" hidden checked>STEP / STP</label><label class="chip on" data-type="3mf"><input type="checkbox" id="model3mf" hidden checked>3MF</label><label class="chip on"><input type="checkbox" id="modelObj" hidden checked>OBJ</label><label class="chip on"><input type="checkbox" id="modelAmf" hidden checked>AMF</label><label class="chip on"><input type="checkbox" id="modelPly" hidden checked>PLY</label></div>
+   <p class="muted" data-i18n="lib.scan_note"></p><div class="chips" style="padding:0"><label class="chip on" data-type="stl"><input type="checkbox" id="modelStl" hidden checked>STL</label><label class="chip on" data-type="step"><input type="checkbox" id="modelStep" hidden checked>STEP / STP</label><label class="chip on" data-type="3mf"><input type="checkbox" id="model3mf" hidden checked>3MF</label><label class="chip on" data-type="obj"><input type="checkbox" id="modelObj" hidden checked>OBJ</label><label class="chip on" data-type="amf"><input type="checkbox" id="modelAmf" hidden checked>AMF</label><label class="chip on" data-type="ply"><input type="checkbox" id="modelPly" hidden checked>PLY</label></div>
   </div>
   <div class="section"><h3 data-i18n="drawer.scan">Scanning</h3>
    <label class="toggle"><span data-i18n="drawer.recursive">Search subfolders</span><input id="recursive" class="switch" type="checkbox" checked></label>
@@ -3312,7 +3354,23 @@ function isDarkUi(){const h=document.documentElement;return h.dataset.ppMode?h.d
 function applyConfig(c){S.config=c||{};$('librarySort').value=S.config.library_sort||'newest';$('libraryView').value=S.config.library_view||'cards';$('orcaOrient').checked=!!S.config.orca_orient;$('checkOnOpen').checked=S.config.check_on_open!==false;$('recursive').checked=S.config.recursive!==false;$('gpuPreview').checked=S.config.gpu_preview!==false;const types=S.config.model_types||['stl','step','3mf','obj','amf','ply'];for(const [k,id] of [['stl','modelStl'],['step','modelStep'],['3mf','model3mf'],['obj','modelObj'],['amf','modelAmf'],['ply','modelPly']]){$(id).checked=types.includes(k);$(id).parentElement.classList.toggle('on',types.includes(k))}if(S.config.margin_mm!=null)$('margin').value=S.config.margin_mm;$('language').value=S.config.language||'auto';$('theme').value=THEME_MODES[S.config.theme]?S.config.theme:'orca';applyTheme($('theme').value);setMode(S.config.arrange_mode||'own',false);renderFolders()}
 function when(sec){const d=new Date(sec*1000),hm=d.toLocaleTimeString(locale(),{hour:'2-digit',minute:'2-digit'});return d.toDateString()===new Date().toDateString()?hm:d.toLocaleDateString(locale(),{day:'numeric',month:'short'})+' '+hm}
 function folderMeta(f){if(!f||f.checked==null)return esc(t('folders.never'));if(f.missing)return `<span class="warn">${esc(t('folders.missing'))}</span>`;if(f.unreadable)return `<span class="warn">${esc(t('folders.unreadable'))}</span>`;const out=[esc(t('folders.stats',{sources:plural('folders.sources',f.sources||0),time:when(f.checked)}))];if(f.new)out.push(`<b>${esc(t('folders.new',{n:f.new}))}</b>`);if(f.other)out.push(esc(t('folders.other',{n:f.other})));if(f.empty)out.push(esc(t('folders.empty',{n:f.empty})));if(f.skipped)out.push(`<span class="warn">${esc(t('folders.skipped',{n:f.skipped}))}</span>`);if(f.truncated)out.push(`<span class="warn">${esc(t('folders.truncated',{n:f.truncated}))}</span>`);return out.join(' · ')}
-function renderFolders(){const folders=S.config.folders||[],info=p=>S.folders.find(f=>f.path===p&&f.origin==='watched'),added=S.folders.find(f=>f.origin==='added');let html=folders.length?folders.map(p=>`<div class="folder">${icon('folder')}<div class="p">${esc(p)}<div class="fm">${folderMeta(info(p))}</div></div><button class="icon ghost" title="${esc(t('folders.remove'))}" data-remove="${esc(p)}">${icon('x')}</button></div>`).join(''):`<div class="muted">${esc(t('folders.none'))}</div>`;if(added)html+=`<div class="folder added">${icon('plus')}<div class="p">${esc(t('folders.added'))}<div class="fm">${folderMeta(added)} · ${esc(t('folders.added_note'))}</div></div></div>`;$('folderList').innerHTML=html;document.querySelectorAll('[data-remove]').forEach(b=>b.onclick=()=>{if(S.busy)return;S.scanning=true;setBusy(true);send('remove_folder',{path:b.dataset.remove})})}
+async function copyGrantPath(button){
+ const field=button.parentElement.querySelector('.grant-path');
+ let copied=false;
+ try {
+  if(navigator.clipboard?.writeText){
+   await navigator.clipboard.writeText(field.value);
+   copied=true;
+  }
+ } catch (_) {}
+ if(!copied){
+  field.focus();
+  field.select();
+  try {copied=document.execCommand('copy')} catch (_) {}
+ }
+ if(copied)status(t('folders.grant_copied'),'ok');
+}
+function renderFolders(){const folders=S.config.folders||[],info=p=>S.folders.find(f=>f.path===p&&f.origin==='watched'),added=S.folders.find(f=>f.origin==='added');let html=folders.length?folders.map(p=>`<div class="folder">${icon('folder')}<div class="p">${esc(p)}<div class="fm">${folderMeta(info(p))}</div><label class="fm"><input type="checkbox" data-tree-read="${esc(p)}" ${(S.config.tree_read_roots||[]).includes(p)?'checked':''}> ${esc(t('folders.tree_read'))}</label><div class="row"><input class="grant-path" aria-label="${esc(t('folders.grant_copy'))}" readonly value="${esc(p.replace(/[\\/]+$/,'')+'/*')}"><button type="button" class="small" data-copy-grant>${esc(t('folders.grant_copy'))}</button></div></div><button class="icon ghost" title="${esc(t('folders.remove'))}" data-remove="${esc(p)}">${icon('x')}</button></div>`).join(''):`<div class="muted">${esc(t('folders.none'))}</div>`;if(added)html+=`<div class="folder added">${icon('plus')}<div class="p">${esc(t('folders.added'))}<div class="fm">${folderMeta(added)} · ${esc(t('folders.added_note'))}</div></div></div>`;$('folderList').innerHTML=html;document.querySelectorAll('[data-copy-grant]').forEach(button=>button.onclick=()=>copyGrantPath(button));document.querySelectorAll('[data-tree-read]').forEach(box=>box.onchange=()=>{if(S.busy){box.checked=!box.checked;return}send('set_tree_read',{path:box.dataset.treeRead,enabled:box.checked})});document.querySelectorAll('[data-remove]').forEach(b=>b.onclick=()=>{if(S.busy)return;S.scanning=true;setBusy(true);send('remove_folder',{path:b.dataset.remove})})}
 function saveUiSettings(){S.config.library_view=$('libraryView').value;S.config.library_sort=$('librarySort').value;S.config.orca_orient=$('orcaOrient').checked;S.config.check_on_open=$('checkOnOpen').checked;S.config.recursive=$('recursive').checked;S.config.gpu_preview=$('gpuPreview').checked;S.config.model_types=['stl','step','3mf','obj','amf','ply'].filter(k=>$(k==='stl'?'modelStl':k==='step'?'modelStep':k==='3mf'?'model3mf':k==='obj'?'modelObj':k==='amf'?'modelAmf':'modelPly').checked);S.config.margin_mm=Math.max(0,Math.min(20,Number($('margin').value)||0));S.config.arrange_mode=S.mode;S.config.language=$('language').value;S.config.theme=$('theme').value;send('save_settings',{config:S.config})}
 
 /* printer */
@@ -3513,7 +3571,7 @@ function thumbMarkup(key,request,allowed){return `<button class="thumb" data-thu
 function thumbSend(){if(thumbActive||!thumbQueue.length)return;if(S.busy){setTimeout(thumbSend,150);return}thumbActive=thumbQueue.shift();send(thumbActive.type,thumbActive)}
 function queueThumb(element,manual=false){const key=element.dataset.thumb;if(thumbnails.has(key)&&!manual)return;if(thumbActive?.key===key||thumbQueue.some(x=>x.key===key))return;const request=JSON.parse(element.dataset.request);thumbQueue.push({...request,key,manual});thumbSend()}
 function applyThumb(element,uri){const img=element.querySelector('img'),svg=element.querySelector('svg');if(uri){img.src=uri;img.hidden=false;svg.style.display='none'}else{img.hidden=true;svg.style.display='';element.title=t('thumb.load')}}
-function observeThumbs(){if(thumbObserver)thumbObserver.disconnect();thumbObserver=new IntersectionObserver(entries=>entries.forEach(e=>{if(e.isIntersecting&&e.target.dataset.auto==='1')queueThumb(e.target)}));document.querySelectorAll('[data-thumb]').forEach(e=>{e.onclick=event=>{event.stopPropagation();queueThumb(e,true)};if(thumbnails.has(e.dataset.thumb))applyThumb(e,thumbnails.get(e.dataset.thumb));else thumbObserver.observe(e)})}
+function observeThumbs(){if(thumbObserver)thumbObserver.disconnect();thumbObserver=new IntersectionObserver(entries=>entries.forEach(e=>{if(e.isIntersecting)queueThumb(e.target)}));document.querySelectorAll('[data-thumb]').forEach(e=>{e.onclick=event=>{event.stopPropagation();queueThumb(e,true)};if(thumbnails.has(e.dataset.thumb))applyThumb(e,thumbnails.get(e.dataset.thumb));else thumbObserver.observe(e)})}
 function receiveThumb(msg){thumbnails.set(msg.key,msg.uri||'');while(thumbnails.size>512)thumbnails.delete(thumbnails.keys().next().value);document.querySelectorAll('[data-thumb]').forEach(e=>{if(e.dataset.thumb===msg.key)applyThumb(e,msg.uri)});if(thumbActive?.key===msg.key){thumbActive=null;thumbSend()}}
 function bindLibraryActions(){document.querySelectorAll('[data-category]').forEach(b=>b.onclick=e=>{e.stopPropagation();openCategories(b.dataset.category)});document.querySelectorAll('[data-reveal]').forEach(b=>b.onclick=e=>{e.stopPropagation();send('reveal_source',{path:b.dataset.reveal})});observeThumbs()}
 $('manageCategories').onclick=()=>openCategories();$('categoryClose').onclick=()=>$('categoryDialog').hidden=true;$('createCategory').onclick=()=>{send('category',{action:'create',name:$('categoryName').value});$('categoryName').value=''};
@@ -4088,6 +4146,16 @@ def _fingerprint(path):
     return f"{stat.st_size}:{getattr(stat, 'st_mtime_ns', int(stat.st_mtime * 1e9))}"
 
 
+def _snapshot_origin_unchanged(origin):
+    if origin is None:
+        return True
+    path, stamp = origin
+    try:
+        return _scan_path_available(path) and _fingerprint(path) == stamp
+    except OSError:
+        return False
+
+
 _NON_LATIN_OK = []   # whether this Orca's permission check copes with non-Latin path names
 
 
@@ -4172,6 +4240,23 @@ def _cloud_only(path, stat=None):
         return True
 
 
+def _scan_path_available(path):
+    """Skip links, junctions and online-only placeholders without opening them."""
+    try:
+        stat = os.stat(path, follow_symlinks=False)
+    except OSError:
+        return False
+    return (not file_stat.S_ISLNK(stat.st_mode)
+            and getattr(stat, "st_reparse_tag", 0) != 0xA0000003
+            and not _cloud_only(path, stat))
+
+
+def _skip_scan_directory(name):
+    name = name.casefold()
+    return (name.startswith(".") or name in SCAN_SKIP_NAMES
+            or bool(re.search(r"(?:ch340|ch341|cp210x|ftdi)[-_ ]+drivers?(?:[-_ ]|$)", name)))
+
+
 def _indexed_walk(folder, cache):
     """Reuse unchanged directory listings, but still stat each model to detect content edits."""
     pending = [folder]
@@ -4179,17 +4264,14 @@ def _indexed_walk(folder, cache):
         current = pending.pop()
         key = _folder_key(current)
         previous = cache.get(key, {})
-        if not isinstance(previous, dict) or previous.get("denied"):
-            if isinstance(previous, dict) and previous.get("denied"):
-                continue
+        if not isinstance(previous, dict):
             previous = {}
         try:
             stat = os.stat(current, follow_symlinks=False)
-            if _cloud_only(current, stat) or getattr(stat, "st_reparse_tag", 0) == 0xA0000003:
-                # Windows mount points and junctions can redirect into a different folder tree.
+            if not _scan_path_available(current):
                 continue
             stamp = [getattr(stat, "st_mtime_ns", stat.st_mtime), getattr(stat, "st_ino", 0)]
-            if previous.get("stamp") == stamp:
+            if previous.get("stamp") == stamp and isinstance(previous.get("dirs"), list) and isinstance(previous.get("files"), list):
                 dirs, files = list(previous["dirs"]), list(previous["files"])
             else:
                 dirs, files = [], []
@@ -4204,8 +4286,7 @@ def _indexed_walk(folder, cache):
                             files.append(entry.name)
                 cache[key] = {"stamp": stamp, "dirs": dirs, "files": files}
         except PermissionError:
-            cache[key] = {"denied": True}
-            continue
+            raise
         except OSError:
             cache.pop(key, None)
             continue
@@ -4390,20 +4471,29 @@ def _scan_folder(folder, recursive=True, split_root=False, cache=None):
     rows = []
     directories = 0
     skipped = 0
-    walk = _indexed_walk(folder, cache) if cache is not None else os.walk(folder, followlinks=False)
+    def onerror(error):
+        nonlocal skipped
+        if os.path.normcase(error.filename or "") == os.path.normcase(folder):
+            raise error
+        skipped += 1
+
+    if not _scan_path_available(folder):
+        return rows, False, skipped
+    walk = os.walk(folder, onerror=onerror, followlinks=False) if cache is None else _indexed_walk(folder, cache)
     for current, dirs, files in walk:
         directories += 1
         if directories > MAX_SCAN_DIRECTORIES:
             return rows, True, skipped
         if recursive:
-            visible = [d for d in dirs if not d.startswith(".") and d.casefold() not in SCAN_SKIP_NAMES and not os.path.islink(os.path.join(current,d)) and not _cloud_only(os.path.join(current,d))]
+            visible = [d for d in dirs if os.path.basename(d) == d and not _skip_scan_directory(d) and _scan_path_available(os.path.join(current, d))]
             readable = [d for d in visible if _orca_can_read(os.path.join(current, d))]
             skipped += len(visible) - len(readable)
             dirs[:] = sorted(readable, key=str.casefold)
         else:
             dirs[:] = []
-        files = [n for n in files if (n.lower().endswith('.zip') or _model_type_for_name(n))
-                 and not os.path.islink(os.path.join(current,n)) and not _cloud_only(os.path.join(current,n))]
+        files = [n for n in files if os.path.basename(n) == n
+                 and (n.lower().endswith('.zip') or _model_type_for_name(n))
+                 and _scan_path_available(os.path.join(current, n))]
         for name in sorted([n for n in files if n.lower().endswith(".zip")], key=str.casefold):
             path = os.path.join(current, name)
             try:
@@ -4525,43 +4615,100 @@ def _unique_path(folder, name):
     return candidate
 
 
-def _snapshot_folder(source, names, cache_root, keep=(), label=""):
-    """Copy the STL files of a watched model folder into the plugin's own folder and return the copy.
-
-    Reading the files one by one makes Orca ask about every file. shutil.copytree() is a single
-    operation that Orca asks about once per folder, and the copy inside the plugin's data folder
-    can then be read freely. The copy is kept while its files match the folder's.
-    """
-    key = _folder_key(source) + ("|" + label if label else "")
-    target = os.path.join(cache_root, hashlib.sha1(key.encode("utf-8")).hexdigest()[:12])
-    manifest_path = os.path.join(target, "manifest.json")
+def _snapshot_folder(source, names, cache_root, keep=(), label="", watch_root=None, tree_read=False):
+    """Cache only the chosen files, with one stable copy operation per watched root."""
+    watch_root = watch_root or source
+    if not _safe_archive_path(source, watch_root):
+        raise ValueError(_t("err.folder_outside"))
+    relative = os.path.relpath(source, watch_root)
+    branch = () if relative == "." else tuple(relative.split(os.sep))
     wanted = {}
     for name in names:
-        stat = os.stat(os.path.join(source, name))
-        wanted[name] = [stat.st_size, getattr(stat, "st_mtime_ns", int(stat.st_mtime * 1e9))]
+        original = os.path.join(source, name)
+        if os.path.basename(name) != name or not _safe_archive_path(original, source):
+            raise ValueError(_t("err.folder_outside"))
+        stat = os.stat(original, follow_symlinks=False)
+        if not file_stat.S_ISREG(stat.st_mode) or _cloud_only(original, stat) or not _orca_can_read(original):
+            raise ValueError(_t("err.unsafe_path", path=original))
+        wanted[name] = [stat.st_size, stat.st_mtime_ns]
+    if sum(size for size, _ in wanted.values()) > MAX_TOTAL_STL_BYTES:
+        raise ValueError(_t("err.total_folder", mb=MAX_TOTAL_STL_BYTES // (1024 * 1024)))
+    key = json.dumps([_folder_key(source), label, sorted(wanted.items())], ensure_ascii=False)
+    target = os.path.join(cache_root, "pp-" + hashlib.sha256(key.encode("utf-8")).hexdigest()[:24])
+    manifest_path = os.path.join(target, "manifest.json")
     try:
-        with open(manifest_path, "r", encoding="utf-8") as stream:
+        with open(manifest_path, encoding="utf-8") as stream:
             current = json.load(stream)
     except (OSError, ValueError):
         current = None
     if current != wanted or not all(os.path.isfile(os.path.join(target, name)) for name in wanted):
-        if sum(size for size, _ in wanted.values()) > MAX_TOTAL_STL_BYTES:
-            raise ValueError(_t("err.total_folder", mb=MAX_TOTAL_STL_BYTES // (1024 * 1024)))
-        shutil.rmtree(target, ignore_errors=True)
-        if wanted:
-            shutil.copytree(source, target, ignore=lambda _folder, entries: [e for e in entries if e not in wanted],
-                            copy_function=shutil.copyfile)
-        else:
-            os.makedirs(target)
-        with open(manifest_path, "w", encoding="utf-8") as stream:
-            json.dump(wanted, stream)
+        # Both audited paths are stable per root. Orca remembers the permission for
+        # copytree and its standard-library file reads; the filter reads metadata only.
+        staging = os.path.join(cache_root, "pending-" + hashlib.sha256(
+            _folder_key(watch_root).encode("utf-8")).hexdigest()[:24])
+        allowed = {os.path.normcase(os.path.join(watch_root, *branch[:i])): {part}
+                   for i, part in enumerate(branch)}
+        allowed[os.path.normcase(os.path.join(watch_root, *branch))] = set(wanted)
+
+        def ignore(folder, entries):
+            permitted = allowed.get(os.path.normcase(folder), set())
+            skipped = []
+            for entry in entries:
+                candidate = os.path.join(folder, entry)
+                if entry not in permitted or not _scan_path_available(candidate) or not _safe_archive_path(candidate, watch_root):
+                    skipped.append(entry)
+            return skipped
+
+        shutil.rmtree(staging, ignore_errors=True)
+        try:
+            if wanted:
+                if tree_read:
+                    # Orca distinguishes reads from copytree's read/write audit event.
+                    os.mkdir(staging)
+                    copied = staging
+                    for name, (size, _) in wanted.items():
+                        original = os.path.join(source, name)
+                        if not _scan_path_available(original) or not _safe_archive_path(original, watch_root):
+                            raise ValueError(_t("err.folder_outside"))
+                        with open(original, "rb") as stream, open(os.path.join(copied, name), "xb") as dest:
+                            remaining = size
+                            while remaining:
+                                chunk = stream.read(min(remaining, 1024 * 1024))
+                                if not chunk:
+                                    raise ValueError(_t("err.stl_changed"))
+                                dest.write(chunk)
+                                remaining -= len(chunk)
+                            if stream.read(1):
+                                raise ValueError(_t("err.stl_changed"))
+                else:
+                    shutil.copytree(watch_root, staging, symlinks=True, ignore=ignore, copy_function=shutil.copyfile)
+                    copied = os.path.join(staging, *branch)
+                for name, (size, mtime) in wanted.items():
+                    original = os.path.join(source, name)
+                    result = os.path.join(copied, name)
+                    stat = os.stat(original, follow_symlinks=False)
+                    if not _scan_path_available(result) or not _safe_archive_path(result, staging) or (
+                        os.path.getsize(result), stat.st_size, stat.st_mtime_ns
+                    ) != (size, size, mtime):
+                        raise ValueError(_t("err.stl_changed"))
+            else:
+                os.mkdir(staging)
+                copied = staging
+            with open(os.path.join(copied, "manifest.json"), "w", encoding="utf-8") as stream:
+                json.dump(wanted, stream)
+            if os.path.isdir(target):
+                shutil.rmtree(target)
+            os.replace(copied, target)
+        finally:
+            shutil.rmtree(staging, ignore_errors=True)
     os.utime(manifest_path)
-    copies = sorted((os.path.join(cache_root, d) for d in os.listdir(cache_root)),
-                    key=lambda d: os.path.getmtime(os.path.join(d, "manifest.json")) if os.path.isfile(os.path.join(d, "manifest.json")) else 0,
-                    reverse=True)
-    keep = {os.path.normcase(os.path.realpath(k)) for k in keep}
-    for old in copies[FOLDER_CACHE_KEEP:]:
-        if os.path.normcase(os.path.realpath(old)) not in keep:   # the basket still reads from it
+    copies = [(os.path.join(cache_root, name), os.path.join(cache_root, name, "manifest.json"))
+              for name in os.listdir(cache_root) if re.fullmatch(r"(?:pp-[0-9a-f]{24}|[0-9a-f]{12})", name)]
+    copies = sorted((item for item in copies if os.path.isfile(item[1])),
+                    key=lambda item: os.path.getmtime(item[1]), reverse=True)
+    protected = {_folder_key(item) for item in (*keep, target)}
+    for old, _ in copies[FOLDER_CACHE_KEEP:]:
+        if _folder_key(old) not in protected:
             shutil.rmtree(old, ignore_errors=True)
     return target
 
@@ -5798,7 +5945,7 @@ class PlatePilotPage(orca.pages.PagesPluginCapabilityBase):
             configured_types = ["stl", "step", "3mf", "obj", "amf", "ply"]
         config["model_types"] = [t for t in ("stl", "step", "3mf", "obj", "amf", "ply") if t in configured_types]
         # Older versions stored paths verbatim, so the same folder could appear twice
-        # ("G:\Download" and "g:\download\"). Keep the first spelling of each folder.
+        # ("D:\Models" and "d:\models\"). Keep the first spelling of each folder.
         folders, seen = [], set()
         for folder in config.get("folders", []):
             try:
@@ -5809,6 +5956,11 @@ class PlatePilotPage(orca.pages.PagesPluginCapabilityBase):
                 seen.add(_folder_key(folder))
                 folders.append(folder)
         config["folders"] = folders
+        tree_read_roots = config.get("tree_read_roots", [])
+        if not isinstance(tree_read_roots, list):
+            tree_read_roots = []
+        keys = {_folder_key(path) for path in tree_read_roots if isinstance(path, str) and os.path.isabs(path)}
+        config["tree_read_roots"] = [folder for folder in folders if _folder_key(folder) in keys]
         config["check_on_open"] = bool(config.get("check_on_open", True))
         config["gpu_preview"] = bool(config.get("gpu_preview", True))
         config["orca_orient"] = bool(config.get("orca_orient", False))
@@ -5950,46 +6102,99 @@ class PlatePilotPage(orca.pages.PagesPluginCapabilityBase):
                 except OSError: pass
         return uri
 
+    def _snapshot(self, folder, names, root, label=""):
+        keep = []
+        sources = [entry["source"] for entry in self._basket_entries()]
+        selected = getattr(self, "_selected_source", None)
+        if selected:
+            sources.append(selected)
+        for path, kind, _, _ in sources:
+            keep.append(os.path.dirname(path) if kind == "zip" else path)
+        return _snapshot_folder(folder, names, self._storage("folders"),
+                                keep=keep, label=label, watch_root=root,
+                                tree_read=self._has_tree_read(self._config(), root))
+
+    @staticmethod
+    def _has_tree_read(config, root):
+        return any(_folder_key(path) == _folder_key(root) for path in config["tree_read_roots"])
+
     def _source_thumbnail(self, row, config, manual=False):
-        path = row['path']
-        self._selected_root(path, config)
-        if _cloud_only(path) or not _orca_can_read(path):
-            return ''
-        allowed = self._is_added(path)
-        key = 'source:'+path+':'+row['fingerprint']
+        path = row["path"]
+        root = self._selected_root(path, config)
+        if not _scan_path_available(path) or not _orca_can_read(path):
+            return ""
+        added = self._is_added(path)
+        key = "source:" + path + ":" + row["fingerprint"]
+
         def image(raw, name):
-            if name.lower().endswith('.3mf'):
-                thumb = _embedded_thumbnail(raw)
-                if thumb: return thumb
+            model_type = _model_type_for_name(name)
+            if model_type == "3mf":
+                embedded = _embedded_thumbnail(raw)
+                if embedded:
+                    return embedded
                 items = _threemf_parts(raw)
-                return _thumbnail_svg(items[0].stl) if items else ''
-            return _thumbnail_svg(_obj_to_stl(raw) if name.lower().endswith('.obj') else _ply_to_stl(raw) if name.lower().endswith('.ply') else raw)
+                return _thumbnail_svg(items[0].stl) if items else ""
+            if model_type == "obj":
+                raw = _obj_to_stl(raw)
+            elif model_type == "ply":
+                raw = _ply_to_stl(raw)
+            return _thumbnail_svg(raw)
+
+        def previewable(name):
+            return _model_type_for_name(name) in ("stl", "3mf", "obj", "ply")
+
+        def priority(name):
+            return _model_type_for_name(name) != "3mf", name.casefold()
+
         def create():
-            if not allowed and not manual:
-                return ''
-            if row['kind'] == 'zip':
-                with zipfile.ZipFile(path) as archive:
-                    candidates=[i for i in archive.infolist() if i.filename.lower().endswith(('.stl','.3mf','.obj','.ply')) and 0<i.file_size<=MAX_STL_BYTES]
-                    candidates.sort(key=lambda i:(not i.filename.lower().endswith('.3mf'),i.filename.casefold()))
+            if not added and not manual:
+                return ""
+            if row["kind"] == "zip":
+                local = path if added else self._snapshot_zip(path, root)
+                with zipfile.ZipFile(local) as archive:
+                    candidates = [i for i in archive.infolist()
+                                  if previewable(i.filename) and 0 < i.file_size <= MAX_STL_BYTES]
+                    candidates.sort(key=lambda i: priority(i.filename))
                     for info in candidates[:3]:
                         try:
-                            uri=image(archive.read(info),info.filename)
-                            if uri:return uri
-                        except (OSError,ValueError,zipfile.BadZipFile): pass
-            else:
-                names=[os.path.basename(path)] if row['kind']=='file' else row.get('files',[])
-                folder=os.path.dirname(path) if row['kind']=='file' else path
-                names=sorted((n for n in names if n.lower().endswith(('.stl','.3mf','.obj','.ply'))),key=lambda n:(not n.lower().endswith('.3mf'),n.casefold()))
-                for name in names[:3]:
-                    candidate=os.path.join(folder,name)
-                    if not _safe_archive_path(candidate,folder) or _cloud_only(candidate) or os.path.getsize(candidate)>MAX_STL_BYTES:
-                        continue
-                    try:
-                        with open(candidate,'rb') as stream: uri=image(stream.read(MAX_STL_BYTES+1),name)
-                        if uri:return uri
-                    except (OSError,ValueError,zipfile.BadZipFile): pass
-            return ''
-        return self._thumbnail_cache(key,create)
+                            uri = image(archive.read(info), info.filename)
+                            if uri:
+                                return uri
+                        except (OSError, ValueError, zipfile.BadZipFile):
+                            continue
+                return ""
+            folder = path if row["kind"] == "folder" else os.path.dirname(path)
+            names = row.get("files", [])
+            candidates = []
+            for name in sorted(filter(previewable, names), key=priority):
+                candidate = os.path.join(folder, name)
+                if (_scan_path_available(candidate) and _orca_can_read(candidate)
+                        and os.path.getsize(candidate) <= MAX_STL_BYTES):
+                    candidates.append(name)
+                if len(candidates) >= 3:
+                    break
+            if not candidates:
+                return ""
+            local = folder if added else self._snapshot(folder, candidates, root, label="cover")
+            for name in candidates:
+                try:
+                    with open(os.path.join(local, name), "rb") as stream:
+                        uri = image(stream.read(MAX_STL_BYTES + 1), name)
+                    if uri:
+                        return uri
+                except (OSError, ValueError, zipfile.BadZipFile):
+                    continue
+            return ""
+
+        return self._thumbnail_cache(key, create)
+
+    def _snapshot_zip(self, path, root):
+        name = os.path.basename(path)
+        if not _scan_path_available(path) or not name.lower().endswith(".zip"):
+            raise ValueError(_t("err.archive_outside"))
+        if os.path.getsize(path) > MAX_IMPORT_BYTES:
+            raise ValueError(_t("err.import_size", name=name, mb=MAX_IMPORT_BYTES // (1024 * 1024)))
+        return os.path.join(self._snapshot(os.path.dirname(path), [name], root, label="zip"), name)
 
     def _thumbnail_request(self, data, config):
         key=str(data.get('key',''))
@@ -6073,7 +6278,13 @@ class PlatePilotPage(orca.pages.PagesPluginCapabilityBase):
     def _scan(self, config):
         """Find the sources in every root in one call and send the library and folder summaries."""
         library = self._library()
+        denied = getattr(self, "_denied_scan_roots", None)
+        if denied is None:
+            denied = self._denied_scan_roots = set()
         summaries = library.setdefault("folders", {})
+        index = library.get("tree_index")
+        if not isinstance(index, dict):
+            index = library["tree_index"] = {}
         names = library.get("names", {})
         rows = []
         roots = self._roots(config)
@@ -6092,8 +6303,24 @@ class PlatePilotPage(orca.pages.PagesPluginCapabilityBase):
                 if not _orca_can_read(folder):
                     summaries[key] = {"checked": time.time(), "unreadable": True}
                     continue
-                found, truncated, skipped = _scan_folder(folder, config.get("recursive", True) or origin == "added",
-                                                         split_root=origin != "added", cache=library.setdefault("directory_index", {}))
+                if key in denied:
+                    continue
+                try:
+                    cache = index.get(key, {}) if origin == "added" or self._has_tree_read(config, folder) else None
+                    if cache is not None and not isinstance(cache, dict):
+                        cache = {}
+                    found, truncated, skipped = _scan_folder(
+                        folder, config.get("recursive", True) or origin == "added", split_root=origin != "added",
+                        cache=cache)
+                    if cache is not None:
+                        if len(cache) > MAX_SCAN_DIRECTORIES:
+                            cache.clear()
+                        index[key] = cache
+                except PermissionError:
+                    # Keep scanning the other roots. Full refresh retries explicit denials.
+                    denied.add(key)
+                    summaries[key] = {"checked": time.time(), "unreadable": True}
+                    continue
                 # Files dropped or pasted into PlatePilot are news too: they show under New until seen.
                 first_scan = origin != "added" and "sources" not in summaries.get(key, {})
                 summaries[key] = _update_library(library, folder, found, truncated, first_scan)
@@ -6116,7 +6343,10 @@ class PlatePilotPage(orca.pages.PagesPluginCapabilityBase):
         current = {_folder_key(folder) for folder, _ in roots}
         for key in [k for k in summaries if k not in current]:
             del summaries[key]
-        self._save_library()
+        for key in list(index):
+            if key not in current:
+                del index[key]
+        library.pop("directory_index", None)  # migrate the old per-directory index
         self._save_library()
         self._rows = rows
         self._post_rows(config)
@@ -6195,8 +6425,10 @@ class PlatePilotPage(orca.pages.PagesPluginCapabilityBase):
         if not self._is_added(path) and not _orca_can_read(path):
             raise ValueError(_t("err.unsafe_path", path=path))
         if kind == "zip":
-            source = (path, "zip", root, ())
-            parts = _read_archive(path, root)
+            local = path if self._is_added(path) else self._snapshot_zip(path, root)
+            local_root = os.path.dirname(local) if local != path else root
+            source = (local, "zip", local_root, ())
+            parts = _read_archive(local, local_root)
             if row is not None:
                 counts = _part_file_counts(parts)
                 self._library().setdefault("zips", {})[path] = {"fingerprint": row["fingerprint"], "counts": counts, "v": 2}
@@ -6212,13 +6444,12 @@ class PlatePilotPage(orca.pages.PagesPluginCapabilityBase):
                 raise ValueError(_t("err.folder_outside"))
             names = ([os.path.basename(path)] if kind == "file" else
                      row["files"] if row else sorted(n for n in os.listdir(path) if _model_type_for_name(n)))
-            unsafe = [n for n in names if not _orca_can_read(os.path.join(folder, n))]
+            unsafe = [n for n in names if not _orca_can_read(os.path.join(folder, n))
+                      or not _scan_path_available(os.path.join(folder, n))]
             readable = [n for n in names if n not in unsafe and _model_type_for_name(n) in ("stl", "3mf", "obj", "ply")
                         and os.path.getsize(os.path.join(folder, n)) <= MAX_STL_BYTES]
             catalog = tuple((n, _t("warn.unsafe_name") if n in unsafe else "") for n in names if n not in readable)
-            copy = _snapshot_folder(folder, readable, self._storage("folders"),
-                                    keep=[e["source"][0] for e in self._basket_entries() if e["source"][1] == "folder"],
-                                    label=names[0] if kind == "file" else "")
+            copy = self._snapshot(folder, readable, root, label=names[0] if kind == "file" else "")
             source = (copy, "folder", copy, catalog)
             parts = _read_loose_folder(copy, copy, catalog)
             # STEP files are not copied: their part points at the original, which Orca opens.
@@ -6228,6 +6459,11 @@ class PlatePilotPage(orca.pages.PagesPluginCapabilityBase):
                     part["member"] = os.path.join(folder, part["name"])
                     part["open_in_orca"] = part["name"] not in unsafe
         self._selected_source = source
+        self._selected_native_paths = {
+            part["name"]: part["member"] for part in parts
+            if part.get("open_in_orca") and part["filetype"] in ("step", "amf")
+        } if source[1] == "folder" else {}
+        self._selected_zip_stamp = (path, _fingerprint(path)) if kind == "zip" else None
         self._selected_path = path
         self._selected_name = row["name"] if row is not None else os.path.basename(path)
         self._last_plan = None
@@ -6249,9 +6485,14 @@ class PlatePilotPage(orca.pages.PagesPluginCapabilityBase):
         if not source:
             raise ValueError(_t("err.select_source"))
         path, kind, root, catalog = source
+        if not _snapshot_origin_unchanged(getattr(self, "_selected_zip_stamp", None)):
+            raise ValueError(_t("err.stl_changed"))
         parts = _read_archive(path, root) if kind == "zip" else _read_loose_folder(path, root, catalog)
-        # A turned part has the size it has lying the new way.
+        # A copied folder keeps STEP/AMF as catalog entries, with the original import path.
+        native_paths = getattr(self, "_selected_native_paths", {})
         for part in parts:
+            if part.get("open_in_orca") and part["filetype"] in ("step", "amf") and part["name"] in native_paths:
+                part["member"] = native_paths[part["name"]]
             turned = getattr(self, "_turned", {}).get(part.get("member"))
             if turned and part.get("member") in getattr(self, "_turns", {}):
                 part["dims"], part["turned"] = list(turned[1]), self._advice[part["member"]]["pct"]
@@ -6521,7 +6762,7 @@ class PlatePilotPage(orca.pages.PagesPluginCapabilityBase):
             entries.append({"id": self._basket_next, "source": source, "source_name": name, "member": member,
                             "name": part["name"], "filetype": part["filetype"], "dims": list(part["dims"]),
                             "raw_dims": list(raw_dims.get(member) or part["dims"]), "facets": part.get("facets", 0),
-                            "turn": turn, "copies": 1})
+                            "turn": turn, "copies": 1, "origin": getattr(self, "_selected_zip_stamp", None)})
             self._basket_next += 1
         self._basket_changed()
 
@@ -6557,6 +6798,8 @@ class PlatePilotPage(orca.pages.PagesPluginCapabilityBase):
                 raise ValueError(_t("err.part_missing"))
             if entry["id"] not in by_entry:
                 source = entry["source"]
+                if not _snapshot_origin_unchanged(entry.get("origin")):
+                    raise ValueError(_t("err.basket_gone", name=entry["name"]))
                 if source[0] not in listings:
                     path, kind, root, catalog = source
                     try:
@@ -6683,7 +6926,7 @@ class PlatePilotPage(orca.pages.PagesPluginCapabilityBase):
             path = target
         else:
             path = part["member"]
-            if not os.path.isfile(path):
+            if not _scan_path_available(path) or not os.path.isfile(path):
                 raise ValueError(_t("err.part_missing"))
         if os.name != "nt":
             raise OSError(_t("err.open_unsupported"))
@@ -6856,12 +7099,26 @@ class PlatePilotPage(orca.pages.PagesPluginCapabilityBase):
                 if target:
                     removed = _folder_key(target)
                     config["folders"] = [p for p in folders if _folder_key(p) != removed]
+                    config["tree_read_roots"] = [p for p in config["tree_read_roots"] if _folder_key(p) != removed]
                     self._save(config)
                     self._publish_folders(config)
                     self._scan(config)
+            elif kind == "set_tree_read":
+                path = str(data.get("path", ""))
+                folder = next((p for p in config["folders"] if _folder_key(p) == _folder_key(path)), None)
+                if folder is None:
+                    raise ValueError(_t("err.source_gone"))
+                roots = [p for p in config["tree_read_roots"] if _folder_key(p) != _folder_key(folder)]
+                if data.get("enabled") is True:
+                    roots.append(folder)
+                config["tree_read_roots"] = roots
+                self._save(config)
+                self._publish_folders(config)
+                self._post_rows(config)
             elif kind == "scan":
                 if data.get("full"):
-                    self._library().pop("directory_index", None)
+                    self._denied_scan_roots = set()
+                    self._library().pop("tree_index", None)
                 try:
                     self._scan(config)
                 except Exception as exc:

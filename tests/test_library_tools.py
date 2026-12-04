@@ -86,33 +86,85 @@ class LibraryTools(unittest.TestCase):
         self.assertEqual(self.message()['archives'],[])
         self.assertEqual(self.message(self.restart())['archives'][0]['categories'],[cat])
 
-    def test_refresh_reuses_listings_and_detects_file_edits(self):
-        cache={}
-        first,_,_=pp._scan_folder(self.root,cache=cache)
-        with patch.object(pp.os,'scandir',wraps=os.scandir) as scan:
-            second,_,_=pp._scan_folder(self.root,cache=cache)
-            self.assertEqual(scan.call_count,0)
-        self.assertEqual(first[0]['fingerprint'],second[0]['fingerprint'])
-        write_tree(self.root,{'bracket/a.stl':box_stl(10,11,12)})
-        changed,_,_=pp._scan_folder(self.root,cache=cache)
-        self.assertNotEqual(first[0]['fingerprint'],changed[0]['fingerprint'])
+    def test_refresh_walks_once_and_detects_file_changes(self):
+        write_tree(self.root, {"CH340_drivers-example/deep/no.stl": box_stl(5, 6, 7)})
+        with patch.object(pp.os, "walk", wraps=os.walk) as walk:
+            first, _, _ = pp._scan_folder(self.root)
+        self.assertEqual(walk.call_count, 1)
+        self.assertEqual([row["name"] for row in first], ["bracket"])
+        write_tree(self.root, {"bracket/a.stl": box_stl(10, 11, 12), "new.stl": box_stl(1, 2, 3)})
+        changed, _, _ = pp._scan_folder(self.root, split_root=True)
+        self.assertNotEqual(first[0]["fingerprint"], next(row["fingerprint"] for row in changed if row["name"] == "bracket"))
+        self.assertIn("new.stl", [row["name"] for row in changed])
+        os.remove(os.path.join(self.root, "new.stl"))
+        changed, _, _ = pp._scan_folder(self.root, split_root=True)
+        self.assertNotIn("new.stl", [row["name"] for row in changed])
 
-    def test_refresh_detects_new_and_deleted_files(self):
-        cache={}
-        pp._scan_folder(self.root,cache=cache)
-        write_tree(self.root,{'new.stl':box_stl(1,2,3)})
-        rows,_,_=pp._scan_folder(self.root,split_root=True,cache=cache)
-        self.assertIn('new.stl',[r['name'] for r in rows])
-        os.remove(os.path.join(self.root,'new.stl'))
-        rows,_,_=pp._scan_folder(self.root,split_root=True,cache=cache)
-        self.assertNotIn('new.stl',[r['name'] for r in rows])
+    def test_denial_is_retried_only_on_full_refresh(self):
+        with patch.object(pp, "_scan_folder", side_effect=PermissionError("declined")) as scan:
+            self.page.send({"type": "scan"})
+            self.page.send({"type": "scan"})
+            scan.assert_called_once()
+            self.assertEqual(self.message()["archives"], [])
+        self.page.send({"type": "scan", "full": True})
+        self.assertEqual(len(self.message()["archives"]), 1)
 
-    def test_full_refresh_discards_denial_cache(self):
-        self.page._library()['directory_index']={pp._folder_key(self.root):{'denied':True}}
-        self.page.send({'type':'scan'})
-        self.assertEqual(self.message()['archives'],[])
-        self.page.send({'type':'scan','full':True})
-        self.assertEqual(len(self.message()['archives']),1)
+    def test_thumbnail_archive_and_folder_share_copy_permission_targets(self):
+        write_tree(self.root, {"bracket/no.txt": b"not a model", "other/keep.stl": box_stl(1, 2, 3)})
+        archive = os.path.join(self.root, "bracket", "bundle.zip")
+        with zipfile.ZipFile(archive, "w") as stream:
+            stream.writestr("a.stl", box_stl(2, 4, 6))
+        self.page.send({"type": "scan"})
+        with patch.object(pp.shutil, "copytree", wraps=pp.shutil.copytree) as copy:
+            self.page.send({"type": "thumbnail_source", "path": archive, "manual": True})
+            self.assertTrue(self.page.messages[-1]["uri"])
+            self.page.send({"type": "open_model", "path": archive, "kind": "zip"})
+            self.page.send({"type": "open_model", "path": self.path, "kind": "folder"})
+        root_calls = [call.args[:2] for call in copy.call_args_list if call.args[0] == self.root]
+        self.assertEqual(len(root_calls), 2)  # Opening the ZIP reused the thumbnail snapshot.
+        self.assertEqual(root_calls[0], root_calls[1])
+        copied = self.page._selected_source[0]
+        self.assertEqual(set(os.listdir(copied)), {"manifest.json", "a.stl", "b.stl"})
+        self.assertTrue(os.path.isfile(os.path.join(self.path, "no.txt")))
+
+    def test_native_part_restores_original_path_when_reloaded(self):
+        path = os.path.join(self.path, "native.step")
+        write_tree(self.path, {"native.step": b"step"})
+        self.page.send({"type": "scan"})
+        self.page.send({"type": "open_model", "path": self.path, "kind": "folder"})
+        part = next(p for p in self.page._current_parts(self.page._config()) if p["filetype"] == "step")
+        self.assertTrue(part["open_in_orca"])
+        self.assertEqual(part["member"], path)
+
+    def test_recursive_read_uses_no_external_read_write_operation(self):
+        self.page.send({"type": "set_tree_read", "path": self.root, "enabled": True})
+        archive = os.path.join(self.path, "model.zip")
+        with zipfile.ZipFile(archive, "w") as stream:
+            stream.writestr("a.stl", box_stl(2, 4, 6))
+        self.page.send({"type": "scan"})
+        with patch.object(pp.shutil, "copytree", side_effect=AssertionError("read/write prompt")):
+            self.page.send({"type": "thumbnail_source", "path": archive, "manual": True})
+            self.assertTrue(self.page.messages[-1]["uri"])
+            self.page.send({"type": "open_model", "path": self.path, "kind": "folder"})
+            self.assertEqual(len(self.page._open_parts), 2)
+            self.page.send({"type": "open_model", "path": archive, "kind": "zip"})
+            self.assertEqual(len(self.page._open_parts), 1)
+
+    def test_recursive_index_reuses_listings_and_checks_edits_and_new_models(self):
+        self.page.send({"type": "set_tree_read", "path": self.root, "enabled": True})
+        self.page.send({"type": "scan"})
+        original = self.message()["archives"][0]["fingerprint"]
+        with patch.object(pp.os, "scandir", wraps=os.scandir) as scan:
+            self.page.send({"type": "scan"})
+            scan.assert_not_called()
+        write_tree(self.root, {"bracket/a.stl": box_stl(10, 11, 12), "new.stl": box_stl(2, 3, 4)})
+        self.page.send({"type": "scan"})
+        after = self.message()["archives"]
+        self.assertIn("new.stl", [row["name"] for row in after])
+        self.assertNotEqual(original, next(row["fingerprint"] for row in after if row["name"] == "bracket"))
+        with patch.object(pp.os, "scandir", wraps=os.scandir) as scan:
+            self.page.send({"type": "scan", "full": True})
+            self.assertGreaterEqual(scan.call_count, 2)
 
     def test_source_scan_skips_cloud_only_files_without_opening_them(self):
         with patch.object(pp,'_cloud_only',side_effect=lambda path,stat=None:path.endswith('a.stl')):

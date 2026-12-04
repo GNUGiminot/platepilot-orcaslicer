@@ -8,7 +8,7 @@ PlatePilot is an [OrcaSlicer](https://github.com/OrcaSlicer/OrcaSlicer) plugin f
 
 ## Features
 
-- **Browse the library.** Use cards with thumbnails or a list, browse the folder tree, search sources and parts by name, and reveal originals in the file manager. Assign sources to multiple categories and filter by category without moving files. Refresh reuses unchanged directory listings and skips online-only placeholders. Full refresh retries skipped folders.
+- **Browse the library.** Use cards with thumbnails or a list, browse the folder tree, search sources and parts by name, and reveal originals in the file manager. Assign sources to multiple categories and filter by category without moving files. Refresh scans each watched folder tree in one operation and skips online-only placeholders. Full refresh retries skipped folders.
 
 - **Library sorting.** Choose Newest first, By name (Part 2 before Part 10) or Recently opened. The order and opening history are saved between sessions; sorting works with all library filters.
 
@@ -77,11 +77,10 @@ PlatePilot is free. If it saves you time, the **Support** button at the top (a p
 
 PlatePilot works only with local files. It does not use the network. The **Support** menu only asks your system to open a Telegram link in the browser; the links are fixed in PlatePilot's code.
 
-- OrcaSlicer asks before a plugin reads a file outside the plugin's own data folder, separately for every path. PlatePilot does not bypass these prompts, and it is built so that there are few of them:
-  - Checking a watched folder only lists file names and sizes. Orca asks once per folder, the first time.
-  - An archive is read only when you open it. Orca asks once per archive.
-  - When you open a model folder, PlatePilot copies its STL files into its data folder in one step. Orca asks once per folder (it calls this "read/write": PlatePilot reads your folder and writes the copy).
-  - Files you drop or paste into PlatePilot are copied into its data folder, which needs no permission. **Delete** removes only that copy.
+- For a single read permission per tree, add its absolute path ending in `/*` in **Orca → Plugins → PlatePilot → Permissions → File system read**. Then mark the corresponding folder under PlatePilot Settings. PlatePilot uses that grant for scans and file reads and reuses indexed directory listings unless they changed. **Full refresh** rebuilds the index. OrcaSlicer 2.5.3 resets grants when a plugin is reinstalled. Add the same folder read grant again if Orca reset it.
+- Orca remembers permission to scan each watched folder tree. The scan lists model names and metadata.
+- On the first model or thumbnail from that folder, Orca may separately ask to copy selected files into PlatePilot’s cache. This permission covers later models in the same watched folder. Orca labels the copy operation as read/write. PlatePilot only writes the copies.
+- Files dropped or pasted into PlatePilot are already in its data folder. **Delete** removes only the imported copy.
 - It writes projects only to its own plugin data folder.
 - **Orca auto-arrange** starts Orca's command-line mode (`orca-slicer --arrange 1 --export-3mf`, with `--orient 1` when you ask for auto-orient). Orca asks for permission before it runs.
 
@@ -174,12 +173,12 @@ PlatePilot бесплатный. Если он экономит вам врем�
 
 ## Доступ и приватность
 
-PlatePilot работает только с локальными файлами и не обращается к сети. Меню «Поддержать» только просит систему открыть ссылку Telegram в браузере; ссылки зашиты в коде PlatePilot. Orca спрашивает разрешение, прежде чем плагин прочитает файл вне своей папки данных, — отдельно для каждого пути. PlatePilot эти запросы не обходит, но устроен так, чтобы их было мало:
+PlatePilot работает только с локальными файлами и не обращается к сети. Меню «Поддержать» только просит систему открыть ссылку Telegram в браузере; ссылки зашиты в коде PlatePilot.
 
-- Проверка отслеживаемой папки только перечисляет имена и размеры файлов — Orca спросит один раз на папку.
-- Архив читается, только когда вы его открываете, — один запрос на архив.
-- При открытии папки с моделями PlatePilot за один шаг копирует её STL в свою папку данных — один запрос на папку (Orca называет это «чтение/запись»: PlatePilot читает вашу папку и записывает копию).
-- Перетащенные или вставленные файлы копируются в папку данных PlatePilot, разрешения для этого не нужны. **«Удалить»** удаляет только эту копию.
+- Для одного разрешения на всё дерево добавьте путь с `/*` в **Orca → Плагины → PlatePilot → Разрешения → Чтение файловой системы** и отметьте эту папку в настройках PlatePilot. Плагин использует выданное разрешение при просмотре и чтении файлов и переиспользует списки неизменённых папок. **«Полная проверка»** пересоздаёт индекс. При переустановке OrcaSlicer 2.5.3 может сбросить выданные права, тогда добавьте это разрешение повторно.
+- Orca запоминает разрешение на просмотр каждой отслеживаемой папки. При сканировании PlatePilot читает список файлов и их свойства.
+- При первой загрузке модели или миниатюры Orca может отдельно спросить разрешение на копирование выбранных файлов в кэш. Оно действует для следующих моделей из той же отслеживаемой папки. Orca называет копирование «чтение/запись». PlatePilot записывает только копии.
+- Файлы, добавленные перетаскиванием или вставкой, уже находятся в папке данных PlatePilot. **«Удалить»** удаляет только добавленную копию.
 
 Проекты PlatePilot пишет только в свою папку данных. Режим «Авторасстановка Orca» запускает Orca в режиме командной строки, Orca спросит разрешение.
 
