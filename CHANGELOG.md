@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.5
+
+- Use short private cache names when an original filename cannot fit the Windows cache path. The library, parts list and basket keep displaying the original name. Models and archives remain at their original paths.
+- If an exceptionally long filename needs a separate file-copy permission, request it only when that model is opened explicitly. Subsequent requests reuse the cached copy.
+
 ## 0.11.4
 
 - Fix thumbnail and model loading when a deeply nested download creates a long Windows cache path. PlatePilot uses a shorter staging directory and narrows the copy scope for unusually deep sources.

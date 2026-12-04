@@ -4,7 +4,7 @@
 # name = "PlatePilot"
 # description = "Model library for STL bundles: preview parts on the active printer bed, arrange them on several plates and open the project in Prepare."
 # author = "GNUGiminot"
-# version = "0.11.4"
+# version = "0.11.5"
 # ///
 
 """PlatePilot: an OrcaSlicer plugin that browses STL bundles and sends arranged multi-plate projects to Prepare."""
@@ -37,7 +37,7 @@ import orca
 codecs.lookup("cp437")
 
 
-VERSION = "0.11.4"
+VERSION = "0.11.5"
 # Support: the author's donation bot @GiminotDonateBot (Telegram Stars), project "platepilot".
 # The page only sends an amount; the link always comes from these tables.
 DONATE_BOT = "GiminotDonateBot"
@@ -4834,6 +4834,46 @@ def _win_path_units(path):
     return len(path) + sum(ord(character) > 0xFFFF for character in path)
 
 
+def _snapshot_alias_plan(target, shortest_stage, names):
+    """Keep the original display names, using stable short names only in our cache."""
+    aliases, direct = {}, set()
+    if os.name != "nt":
+        return aliases, direct
+    occupied = {name.casefold() for name in names}
+    for name in sorted(names):
+        needs_direct = _win_path_units(os.path.join(shortest_stage, name)) >= 260
+        if not needs_direct and _win_path_units(os.path.join(target, name)) < 260:
+            continue
+        digest = hashlib.sha256(name.encode("utf-8")).hexdigest()[:16]
+        ext = os.path.splitext(name)[1].lower()
+        alias = "model-" + digest + ext
+        number = 1
+        while alias.casefold() in occupied:
+            alias = f"model-{digest}-{number}{ext}"
+            number += 1
+        if any(_win_path_units(os.path.join(folder, alias)) >= 260 for folder in (target, shortest_stage)):
+            raise ValueError(_t("err.snapshot_path"))
+        aliases[name] = alias
+        occupied.add(alias.casefold())
+        if needs_direct:
+            direct.add(name)
+    return aliases, direct
+
+
+def _snapshot_aliases(folder):
+    try:
+        with open(os.path.join(folder, "aliases.json"), encoding="utf-8") as stream:
+            value = json.load(stream)
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(value, dict):
+        return {}
+    return {original: alias for original, alias in value.items()
+            if os.path.basename(original) == original and isinstance(alias, str)
+            and re.fullmatch(r"model-[0-9a-f]{16}(?:-[0-9]+)?\.[a-z0-9]+", alias)
+            and os.path.splitext(original)[1].lower() == os.path.splitext(alias)[1]}
+
+
 def _snapshot_folder(source, names, cache_root, keep=(), label="", watch_root=None, denied=None,
                      bulk=False, copied_roots=None):
     """Cache only the chosen files, with one stable copy operation per watched root."""
@@ -4853,23 +4893,30 @@ def _snapshot_folder(source, names, cache_root, keep=(), label="", watch_root=No
         raise ValueError(_t("err.total_folder", mb=MAX_TOTAL_STL_BYTES // (1024 * 1024)))
     key = json.dumps([_folder_key(source), label, sorted(wanted.items())], ensure_ascii=False)
     target = os.path.join(cache_root, "pp-" + hashlib.sha256(key.encode("utf-8")).hexdigest()[:16])
-    if os.name == "nt" and any(_win_path_units(os.path.join(target, name)) >= 260 for name in (*wanted, "manifest.json")):
-        raise ValueError(_t("err.snapshot_path"))
+    _, _, shortest_stage = _short_copy_location(source, source, (), cache_root)
+    aliases, direct = _snapshot_alias_plan(target, shortest_stage, wanted)
+    stored_names = {name: aliases.get(name, name) for name in wanted}
     manifest_path = os.path.join(target, "manifest.json")
     try:
         with open(manifest_path, encoding="utf-8") as stream:
             current = json.load(stream)
     except (OSError, ValueError):
         current = None
-    if current != wanted or not all(os.path.isfile(os.path.join(target, name)) for name in wanted):
-        copy_root, branch, staging = _short_copy_location(watch_root, source, wanted, cache_root)
+    if (current != wanted or not all(os.path.isfile(os.path.join(target, name)) for name in stored_names.values())
+            or (aliases and _snapshot_aliases(target) != aliases)):
+        grouped = {name: stamp for name, stamp in wanted.items() if name not in direct}
+        if grouped:
+            copy_root, branch, staging = _short_copy_location(
+                watch_root, source, (*grouped, *aliases.values()), cache_root)
+        else:
+            copy_root, branch, staging = source, (), shortest_stage
         copy_key = _folder_key(copy_root)
-        if bulk and copy_key != _folder_key(watch_root):
+        if bulk and (direct or (grouped and copy_key != _folder_key(watch_root))):
             raise ValueError(_t("err.snapshot_deep_bulk"))
         # A stable audited pair permits later operations on the same ancestor.
         allowed = {os.path.normcase(os.path.join(copy_root, *branch[:i])): {part}
                    for i, part in enumerate(branch)}
-        allowed[os.path.normcase(os.path.join(copy_root, *branch))] = set(wanted)
+        allowed[os.path.normcase(os.path.join(copy_root, *branch))] = set(grouped)
 
         def ignore(folder, entries):
             permitted = allowed.get(os.path.normcase(folder), set())
@@ -4882,7 +4929,7 @@ def _snapshot_folder(source, names, cache_root, keep=(), label="", watch_root=No
 
         shutil.rmtree(staging, ignore_errors=True)
         try:
-            if wanted:
+            if grouped:
                 if denied is not None and copy_key in denied:
                     raise PermissionError(_t("err.folder_copy_permission"))
                 try:
@@ -4900,23 +4947,46 @@ def _snapshot_folder(source, names, cache_root, keep=(), label="", watch_root=No
                         code = ""
                     raise OSError(_t("err.snapshot_copy", code=code).rstrip()) from None
                 copied = os.path.join(staging, *branch)
-                for name, (size, mtime) in wanted.items():
-                    original = os.path.join(source, name)
-                    result = os.path.join(copied, name)
-                    stat = os.stat(original, follow_symlinks=False)
-                    if not _scan_path_available(result) or not _safe_archive_path(result, staging) or (
-                        os.path.getsize(result), stat.st_size, stat.st_mtime_ns
-                    ) != (size, size, mtime):
+                for name in grouped.keys() & aliases.keys():
+                    original_copy = os.path.join(copied, name)
+                    if not _scan_path_available(original_copy) or not _safe_archive_path(original_copy, staging):
                         raise ValueError(_t("err.stl_changed"))
+                    os.replace(original_copy, os.path.join(copied, aliases[name]))
             else:
                 os.mkdir(staging)
                 copied = staging
+            for name in sorted(direct):
+                original = os.path.join(source, name)
+                if not _scan_path_available(original) or not _safe_archive_path(original, watch_root):
+                    raise ValueError(_t("err.stl_changed"))
+                original_key = _folder_key(original)
+                if denied is not None and original_key in denied:
+                    raise PermissionError(_t("err.folder_copy_permission"))
+                try:
+                    # Orca separately authorizes this exact file only when the normal tree
+                    # copy cannot represent the original filename in our temporary folder.
+                    shutil.copyfile(original, os.path.join(copied, stored_names[name]), follow_symlinks=False)
+                except PermissionError:
+                    if denied is not None:
+                        denied.add(original_key)
+                    raise PermissionError(_t("err.folder_copy_permission")) from None
+            for name, (size, mtime) in wanted.items():
+                original = os.path.join(source, name)
+                result = os.path.join(copied, stored_names[name])
+                stat = os.stat(original, follow_symlinks=False)
+                if not _scan_path_available(result) or not _safe_archive_path(result, staging) or (
+                    os.path.getsize(result), stat.st_size, stat.st_mtime_ns
+                ) != (size, size, mtime):
+                    raise ValueError(_t("err.stl_changed"))
             with open(os.path.join(copied, "manifest.json"), "w", encoding="utf-8") as stream:
                 json.dump(wanted, stream)
+            if aliases:
+                with open(os.path.join(copied, "aliases.json"), "w", encoding="utf-8") as stream:
+                    json.dump(aliases, stream, ensure_ascii=False)
             if os.path.isdir(target):
                 shutil.rmtree(target)
             os.replace(copied, target)
-            if wanted and copied_roots is not None and copy_key == _folder_key(watch_root):
+            if grouped and copied_roots is not None and copy_key == _folder_key(watch_root):
                 copied_roots.add(copy_key)
         finally:
             shutil.rmtree(staging, ignore_errors=True)
@@ -4985,7 +5055,7 @@ def _threemf_rows_or_warning(name, member, key, read):
     return _threemf_part_rows(name, member, items)
 
 
-def _read_loose_folder(path, root, catalog=()):
+def _read_loose_folder(path, root, catalog=(), aliases=None):
     """Parts of a model folder. catalog holds (name, warning) of files that stay in the original
     folder (STEP, 3MF, oversized STL and names Orca cannot check, which a copy made by
     _snapshot_folder() leaves out); they are listed from their names without being read."""
@@ -4994,8 +5064,9 @@ def _read_loose_folder(path, root, catalog=()):
     parts = []
     total = 0
     catalog = dict(catalog)
-    names = set(n for n in os.listdir(path) if _model_type_for_name(n)) | set(catalog)
-    for name in sorted(names, key=str.casefold):
+    display_names = {alias: name for name, alias in (aliases or {}).items()}
+    files = {display_names.get(name, name): name for name in os.listdir(path) if _model_type_for_name(name)}
+    for name in sorted(files.keys() | catalog.keys(), key=str.casefold):
         model_type = _model_type_for_name(name)
         if model_type in ("step", "amf"):
             # Not read here: the button hands the file to Orca, which opens STEP itself.
@@ -5006,7 +5077,7 @@ def _read_loose_folder(path, root, catalog=()):
             parts.append({"name": name, "filetype": model_type, "blocked": True, "dims": [0, 0, 0], "facets": 0, "included": False,
                           "warning": catalog[name] or _t("warn.too_big", mb=MAX_STL_BYTES // (1024 * 1024))})
             continue
-        member = os.path.join(path, name)
+        member = os.path.join(path, files.get(name, name))
         if model_type == "3mf":
             size = os.path.getsize(member)
             if size > MAX_STL_BYTES:
@@ -6423,9 +6494,10 @@ class PlatePilotPage(orca.pages.PagesPluginCapabilityBase):
             if not candidates:
                 return ""
             local = folder if added else self._snapshot(folder, candidates, root, label="cover", bulk=grouped)
+            aliases = {} if added else _snapshot_aliases(local)
             for name in candidates:
                 try:
-                    with open(os.path.join(local, name), "rb") as stream:
+                    with open(os.path.join(local, aliases.get(name, name)), "rb") as stream:
                         uri = image(stream.read(MAX_STL_BYTES + 1), name)
                     if uri:
                         return uri
@@ -6441,7 +6513,8 @@ class PlatePilotPage(orca.pages.PagesPluginCapabilityBase):
             raise ValueError(_t("err.archive_outside"))
         if os.path.getsize(path) > MAX_IMPORT_BYTES:
             raise ValueError(_t("err.import_size", name=name, mb=MAX_IMPORT_BYTES // (1024 * 1024)))
-        return os.path.join(self._snapshot(os.path.dirname(path), [name], root, label="zip", bulk=bulk), name)
+        folder = self._snapshot(os.path.dirname(path), [name], root, label="zip", bulk=bulk)
+        return os.path.join(folder, _snapshot_aliases(folder).get(name, name))
 
     def _thumbnail_request(self, data, config):
         manual = bool(data.get("manual"))
@@ -6709,7 +6782,7 @@ class PlatePilotPage(orca.pages.PagesPluginCapabilityBase):
             catalog = tuple((n, _t("warn.unsafe_name") if n in unsafe else "") for n in names if n not in readable)
             copy = self._snapshot(folder, readable, root, label=names[0] if kind == "file" else "")
             source = (copy, "folder", copy, catalog)
-            parts = _read_loose_folder(copy, copy, catalog)
+            parts = _read_loose_folder(copy, copy, catalog, _snapshot_aliases(copy))
             # STEP files are not copied: their part points at the original, which Orca opens.
             steps = {n for n in names if _model_type_for_name(n) in ("step", "amf")}
             for part in parts:
@@ -6738,14 +6811,20 @@ class PlatePilotPage(orca.pages.PagesPluginCapabilityBase):
                            "added": self._is_added(path)})
         self._post_rows(config)
 
+    def _read_source_parts(self, source):
+        path, kind, root, catalog = source
+        if kind == "zip":
+            return _read_archive(path, root)
+        aliases = _snapshot_aliases(path) if _is_inside(path, self._storage("folders")) else {}
+        return _read_loose_folder(path, root, catalog, aliases)
+
     def _current_parts(self, config):
         source = getattr(self, "_selected_source", None)
         if not source:
             raise ValueError(_t("err.select_source"))
-        path, kind, root, catalog = source
         if not _snapshot_origin_unchanged(getattr(self, "_selected_zip_stamp", None)):
             raise ValueError(_t("err.stl_changed"))
-        parts = _read_archive(path, root) if kind == "zip" else _read_loose_folder(path, root, catalog)
+        parts = self._read_source_parts(source)
         # A copied folder keeps STEP/AMF as catalog entries, with the original import path.
         native_paths = getattr(self, "_selected_native_paths", {})
         for part in parts:
@@ -7059,9 +7138,8 @@ class PlatePilotPage(orca.pages.PagesPluginCapabilityBase):
                 if not _snapshot_origin_unchanged(entry.get("origin")):
                     raise ValueError(_t("err.basket_gone", name=entry["name"]))
                 if source[0] not in listings:
-                    path, kind, root, catalog = source
                     try:
-                        listings[source[0]] = _read_archive(path, root) if kind == "zip" else _read_loose_folder(path, root, catalog)
+                        listings[source[0]] = self._read_source_parts(source)
                     except (OSError, zipfile.BadZipFile):
                         listings[source[0]] = []
                 parts = listings[source[0]]

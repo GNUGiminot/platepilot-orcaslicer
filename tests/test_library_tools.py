@@ -245,6 +245,50 @@ class LibraryTools(unittest.TestCase):
         self.assertNotEqual(source, self.root)
         self.assertLess(pp._win_path_units(os.path.join(staging, *relative, name)), 260)
 
+    @unittest.skipUnless(os.name == "nt", "Win32 path length contract")
+    def test_long_archive_keeps_its_original_source_and_gets_a_short_cache_name(self):
+        long_name = "Printable assembly and long model name " * 3 + ".zip"
+        origin = os.path.join(self.root, long_name)
+        with zipfile.ZipFile(origin, "w") as archive:
+            archive.writestr("a.stl", box_stl(2, 4, 6))
+        store = os.path.join(self.store.name, "cloud-cache-" + "c" * 75)
+        os.makedirs(store)
+        page = FakePage(store)
+        page.config_text = json.dumps({"folders": [self.root]})
+        page.send({"type": "scan"})
+        page.send({"type": "thumbnail_source", "path": origin, "key": "long", "manual": True})
+        self.assertTrue(page.messages[-1]["uri"])
+        page.send({"type": "open_model", "path": origin, "kind": "zip"})
+        self.assertEqual(page._selected_path, origin)
+        self.assertEqual(page._open_parts[0]["name"], "a.stl")
+        self.assertTrue(os.path.basename(page._selected_source[0]).startswith("model-"))
+        self.assertTrue(os.path.exists(origin))
+
+    @unittest.skipUnless(os.name == "nt", "Win32 path length contract")
+    def test_long_loose_name_survives_reload_and_basket(self):
+        long_name = "Long model original name " * 5 + ".stl"
+        store = os.path.join(self.store.name, "cloud-cache-" + "c" * 75)
+        os.makedirs(store)
+        page = FakePage(store)
+        page.config_text = json.dumps({"folders": [self.root]})
+        write_tree(self.root, {long_name: box_stl(5, 6, 7)})
+        original = os.path.join(self.root, long_name)
+        page.send({"type": "scan"})
+        with patch.object(pp.shutil, "copyfile", wraps=pp.shutil.copyfile) as copy:
+            page.send({"type": "open_model", "path": original, "kind": "file"})
+            member = page._open_parts[0]["member"]
+            parts = page._current_parts(page._config())
+            self.assertEqual(parts[0]["name"], long_name)
+            self.assertEqual(parts[0]["member"], member)
+            self.assertNotEqual(os.path.basename(member), long_name)
+            page.send({"type": "basket_add", "members": [member]})
+            basket = page._basket_entries()[0]
+            blobs = page._read_basket_blobs([f"basket:{basket['id']}:1"])
+            self.assertEqual(len(blobs), 1)
+            page.send({"type": "open_model", "path": original, "kind": "file"})
+            copy.assert_called_once()
+        self.assertTrue(os.path.isfile(original))
+
     def test_source_scan_skips_cloud_only_files_without_opening_them(self):
         with patch.object(pp,'_cloud_only',side_effect=lambda path,stat=None:path.endswith('a.stl')):
             rows,_,_=pp._scan_folder(self.root)

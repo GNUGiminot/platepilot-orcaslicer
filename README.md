@@ -73,7 +73,7 @@ Slice again before printing, and check Orca's warnings for parts outside a plate
 
 PlatePilot is free. If it saves you time, the **Support** button at the top (a printed heart) opens a small menu: **50 / 100 / 250 / 500 ⭐** open the Telegram Stars payment window at once, in PlatePilot's language; **Custom amount…** opens the author's donation bot [@GiminotDonateBot](https://t.me/GiminotDonateBot?start=p_platepilot), which asks for the amount. It is voluntary and unlocks nothing: PlatePilot works the same with or without it. Ko-fi is coming later.
 
-**Thumbnails.** Use **Load thumbnails** beside the library's refresh controls to check the library and generate missing covers one at a time. Stop the batch or uncheck **Thumbnails** to pause or disable thumbnail work. The setting is saved. The index detects changed sources, and the cache reuses valid covers on subsequent runs. After a successful grouped copy in the current session, new covers from that folder can also load as they appear. Very deeply nested sources that require a separate permission can be opened individually.
+**Thumbnails.** Use **Load thumbnails** beside the library's refresh controls to check the library and generate missing covers one at a time. Stop the batch or uncheck **Thumbnails** to pause or disable thumbnail work. The setting is saved. The index detects changed sources, and the cache reuses valid covers on subsequent runs. After a successful grouped copy in the current session, new covers from that folder can also load as they appear. Very deeply nested sources that require a separate permission can be opened individually. PlatePilot shortens private cache names when Windows needs it and keeps original file names and paths in the library.
 
 ## Permissions and privacy
 
