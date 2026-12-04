@@ -73,7 +73,7 @@ jobs:
           status="$(curl -sS -o response.json -w '%{http_code}' \
             -H "Authorization: Bearer $oidc_token" \
             "${args[@]}" \
-            https://api.orcaslicer.com/api/v1/plugin-publish/releases)"
+            https://api.orcaslicer.com/api/v1/plugin-publish/plugins/49284eec-362f-4eac-ae56-62902acb991a/releases)"
           cat response.json
           echo
           [ "$status" = "201" ]
