@@ -136,35 +136,65 @@ class LibraryTools(unittest.TestCase):
         self.assertTrue(part["open_in_orca"])
         self.assertEqual(part["member"], path)
 
-    def test_recursive_read_uses_no_external_read_write_operation(self):
-        self.page.send({"type": "set_tree_read", "path": self.root, "enabled": True})
-        archive = os.path.join(self.path, "model.zip")
-        with zipfile.ZipFile(archive, "w") as stream:
-            stream.writestr("a.stl", box_stl(2, 4, 6))
-        self.page.send({"type": "scan"})
-        with patch.object(pp.shutil, "copytree", side_effect=AssertionError("read/write prompt")):
-            self.page.send({"type": "thumbnail_source", "path": archive, "manual": True})
+    def test_old_checkbox_without_recursive_grant_uses_one_grouped_scan_and_copy(self):
+        config = self.page._config()
+        config["tree_read_roots"] = [self.root]  # 0.11.2 setting survives a host reinstall.
+        self.page.config_text = json.dumps(config)
+        write_tree(self.root, {"archive/deep/no.txt": b"not a model", "other/keep.stl": box_stl(1, 2, 3)})
+        with patch.object(pp.os, "walk", wraps=os.walk) as walk:
+            self.page.send({"type": "scan", "full": True})
+            walk.assert_called_once()
+            self.assertEqual(walk.call_args.args[0], self.root)
+        with patch.object(pp.shutil, "copytree", wraps=pp.shutil.copytree) as copy:
+            self.page.send({"type": "thumbnail_source", "path": self.path, "key": "cover", "manual": True})
             self.assertTrue(self.page.messages[-1]["uri"])
             self.page.send({"type": "open_model", "path": self.path, "kind": "folder"})
-            self.assertEqual(len(self.page._open_parts), 2)
-            self.page.send({"type": "open_model", "path": archive, "kind": "zip"})
-            self.assertEqual(len(self.page._open_parts), 1)
+        root_calls = [c.args for c in copy.call_args_list if c.args and c.args[0] == self.root]
+        self.assertEqual(len(root_calls), 2)
+        self.assertEqual(root_calls[0][:2], root_calls[1][:2])
+        self.assertNotIn("tree_read_roots", self.page._config())
 
-    def test_recursive_index_reuses_listings_and_checks_edits_and_new_models(self):
-        self.page.send({"type": "set_tree_read", "path": self.root, "enabled": True})
-        self.page.send({"type": "scan"})
-        original = self.message()["archives"][0]["fingerprint"]
+    def test_index_reuses_listings_with_no_recursive_grant_and_groups_rebuild(self):
         with patch.object(pp.os, "scandir", wraps=os.scandir) as scan:
             self.page.send({"type": "scan"})
             scan.assert_not_called()
-        write_tree(self.root, {"bracket/a.stl": box_stl(10, 11, 12), "new.stl": box_stl(2, 3, 4)})
-        self.page.send({"type": "scan"})
+        original = self.message()["archives"][0]["fingerprint"]
+        write_tree(self.root, {"bracket/a.stl": box_stl(10, 11, 12), "added/deep/new.stl": box_stl(2, 3, 4)})
+        # A rebuild may descend, but only through the single standard-library walk.
+        with patch.object(pp.os, "walk", wraps=os.walk) as walk:
+            self.page.send({"type": "scan"})
+            walk.assert_called_once()
+            self.assertEqual(walk.call_args.args[0], self.root)
         after = self.message()["archives"]
-        self.assertIn("new.stl", [row["name"] for row in after])
+        self.assertTrue(any("deep" in row["name"] for row in after))
         self.assertNotEqual(original, next(row["fingerprint"] for row in after if row["name"] == "bracket"))
-        with patch.object(pp.os, "scandir", wraps=os.scandir) as scan:
+        with patch.object(pp.os, "walk", wraps=os.walk) as walk:
             self.page.send({"type": "scan", "full": True})
-            self.assertGreaterEqual(scan.call_count, 2)
+            walk.assert_called_once()
+
+    def test_declining_thumbnail_access_only_prompts_once_per_root_until_retry(self):
+        request = {"type": "thumbnail_source", "path": self.path, "key": "cover", "manual": True}
+        with patch.object(pp.shutil, "copytree", side_effect=PermissionError("declined")) as copy:
+            self.page.send(request)
+            self.assertEqual(self.page.messages[-1]["error"], pp._t("err.folder_copy_permission"))
+            self.page.send(request)
+            self.assertEqual(self.page.messages[-1]["error"], pp._t("err.folder_copy_permission"))
+            copy.assert_called_once()
+        self.page.send({"type": "scan", "full": True})
+        self.page.send(request)
+        self.assertTrue(self.page.messages[-1]["uri"])
+
+    def test_broken_zip_thumbnail_is_reported_then_the_next_source_still_loads(self):
+        path = os.path.join(self.root, "broken.zip")
+        write_tree(self.root, {"broken.zip": b"not a zip"})
+        self.page.send({"type": "scan"})
+        self.page.send({"type": "thumbnail_source", "path": path, "key": "invalid", "manual": True})
+        self.assertEqual(self.page.messages[-1]["key"], "invalid")
+        self.assertIn("error", self.page.messages[-1])
+        self.assertFalse(self.page.messages[-1]["uri"])
+        self.page.send({"type": "thumbnail_source", "path": self.path, "key": "next", "manual": True})
+        self.assertTrue(self.page.messages[-1]["uri"])
+        self.assertNotIn("error", self.page.messages[-1])
 
     def test_source_scan_skips_cloud_only_files_without_opening_them(self):
         with patch.object(pp,'_cloud_only',side_effect=lambda path,stat=None:path.endswith('a.stl')):

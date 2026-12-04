@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.3
+
+- Group every external library scan under a single watched folder. An old checkbox or a reset Orca permission can no longer trigger separate scan requests for nested folders.
+- Reuse directory listings after checking their metadata. A change to the directory tree triggers one grouped rescan. Full refresh rebuilds the index and retries declined access.
+- Load model files, archives and thumbnails through the same remembered folder-copy permission. Stop retrying declined copies automatically and show a useful message when a thumbnail cannot be rendered.
+
 ## 0.11.2
 
 - Use one recursive read grant per watched folder. Add the folder’s `/*` path to Orca’s PlatePilot read permissions and mark the folder in PlatePilot Settings. Each folder shows a ready-to-copy permission path. The plugin then reads original files with that grant and only writes to its own cache.
