@@ -54,7 +54,7 @@ jobs:
         run: |
           set -euo pipefail
           oidc_token="$(curl -sS -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
-            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=orcacloud" | jq -r .value)"
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=orcacloud" | jq -er '.value | select(type == "string" and length > 0)')"
           version="${TAG#v}"
           changelog="$(gh release view "$TAG" --json body -q .body | head -c 4000)"
           metadata="$(jq -cn --arg version "$version" --arg changelog "$changelog" \
@@ -74,6 +74,9 @@ jobs:
             -H "Authorization: Bearer $oidc_token" \
             "${args[@]}" \
             https://api.orcaslicer.com/api/v1/plugin-publish/plugins/49284eec-362f-4eac-ae56-62902acb991a/releases)"
-          cat response.json
-          echo
-          [ "$status" = "201" ]
+          if [ "$status" != "201" ]; then
+            echo "Orca Cloud publish failed with HTTP $status" >&2
+            jq -c '.error // {message: "No structured error available"}' response.json >&2 || true
+            exit 1
+          fi
+          jq -c --arg status "$status" '{status: $status, version, public, risk_level}' response.json
