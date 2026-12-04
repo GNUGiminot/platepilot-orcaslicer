@@ -4,7 +4,7 @@
 # name = "PlatePilot"
 # description = "Model library for STL bundles: preview parts on the active printer bed, arrange them on several plates and open the project in Prepare."
 # author = "GNUGiminot"
-# version = "0.10.5"
+# version = "0.11.0"
 # ///
 
 """PlatePilot: an OrcaSlicer plugin that browses STL bundles and sends arranged multi-plate projects to Prepare."""
@@ -31,7 +31,7 @@ import zipfile
 import orca
 
 
-VERSION = "0.10.7"
+VERSION = "0.11.0"
 # Support: the author's donation bot @GiminotDonateBot (Telegram Stars), project "platepilot".
 # The page only sends an amount; the link always comes from these tables.
 DONATE_BOT = "GiminotDonateBot"
@@ -77,7 +77,7 @@ FOLDER_CACHE_KEEP = 4
 # Orca keeps the plugin's data folder under its own data folder; past ~240 characters a path
 # no longer fits Windows' 260-character limit once Orca adds its own suffixes.
 MAX_IMPORT_PATH = 240
-IMPORT_EXTENSIONS = {".zip", ".stl", ".step", ".stp", ".3mf"}
+IMPORT_EXTENSIONS = {".zip", ".stl", ".step", ".stp", ".3mf", ".obj", ".amf", ".ply"}
 # Orca refuses any path with one of these components (PluginAuditManager.cpp,
 # default_denied_path_keywords), so names of dropped files are adjusted to avoid them.
 DENIED_PATH_NAMES = {"secret", "secrets", "cert", "certs", "certificate", "certificates", "conf", "config"}
@@ -86,8 +86,8 @@ CYRILLIC_LATIN = dict(zip(
     "абвгдеёжзийклмнопрстуфхцчшщъыьэюяіїєґў",
     ["a", "b", "v", "g", "d", "e", "e", "zh", "z", "i", "y", "k", "l", "m", "n", "o", "p", "r", "s", "t", "u", "f",
      "kh", "ts", "ch", "sh", "shch", "", "y", "", "e", "yu", "ya", "i", "yi", "ye", "g", "u"]))
-MODEL_EXTENSIONS = {".stl": "stl", ".step": "step", ".stp": "step", ".3mf": "3mf"}
-MODEL_TYPE_LABELS = {"stl": "STL", "step": "STEP", "3mf": "3MF"}
+MODEL_EXTENSIONS = {".stl": "stl", ".step": "step", ".stp": "step", ".3mf": "3mf", ".obj": "obj", ".amf": "amf", ".ply": "ply"}
+MODEL_TYPE_LABELS = {"stl": "STL", "step": "STEP", "3mf": "3MF", "obj": "OBJ", "amf": "AMF", "ply": "PLY"}
 # Orca lays plates out in a grid with a gap of 1/5 of the plate size (PartPlate.cpp,
 # LOGICAL_PART_PLATE_GAP) and assigns objects to plates by their position on load.
 ORCA_PLATE_GAP = 1.0 / 5.0
@@ -100,7 +100,7 @@ CLI_SKIP_KEYS = {
 DEFAULT_CONFIG = {
     "folders": [], "hidden": {}, "check_on_open": True, "recursive": True, "gpu_preview": True, "orca_orient": False,
     "margin_mm": DEFAULT_MARGIN_MM,
-    "model_types": ["stl", "step", "3mf"], "arrange_mode": "own", "language": "auto", "theme": "orca", "library_sort": "newest",
+    "model_types": ["stl", "step", "3mf", "obj", "amf", "ply"], "arrange_mode": "own", "language": "auto", "theme": "orca", "library_sort": "newest", "library_view": "cards",
 }
 LANGUAGES = ("en", "ru", "de", "fr", "es", "pt_BR", "it", "tr", "ja", "zh_CN")
 # Languages in STRINGS' own columns; the others are in EXTRA_STRINGS, English where a key is missing.
@@ -123,10 +123,37 @@ STRINGS = {
     "donate.title": ("Support with Telegram Stars", "Поддержать звёздами Telegram"),
     "donate.custom": ("Custom amount…", "Своя сумма…"),
     "donate.note": ("Telegram opens the payment window. Voluntary — just a thank-you.", "Откроется окно оплаты Telegram. Добровольно — просто спасибо."),
-    "btn.add_files_tip": ("Add ZIP, STL, STEP or 3MF files. They are copied into PlatePilot, so Orca does not ask for permission.", "Добавить файлы ZIP, STL, STEP или 3MF. Они копируются в PlatePilot, поэтому Orca не спрашивает разрешения."),
+    "btn.add_files_tip": ("Add ZIP, STL, STEP or 3MF / OBJ / AMF / PLY files. They are copied into PlatePilot, so Orca does not ask for permission.", "Добавить файлы ZIP, STL, STEP или 3MF / OBJ / AMF / PLY. Они копируются в PlatePilot, поэтому Orca не спрашивает разрешения."),
     "lib.title": ("Library", "Библиотека"),
     "lib.search": ("Search by name", "Поиск по названию"),
     "lib.all": ("All", "Все"),
+    "cat.all": ("All categories", "Все категории"),
+    "cat.none": ("Uncategorized", "Без категории"),
+    "cat.manage": ("Categories", "Категории"),
+    "cat.create": ("Create", "Создать"),
+    "cat.rename": ("Rename", "Переименовать"),
+    "cat.delete": ("Delete category", "Удалить категорию"),
+    "cat.name": ("Category name", "Название категории"),
+    "cat.assign": ("Assign categories", "Назначить категории"),
+    "cat.save": ("Save categories", "Сохранить категории"),
+    "cat.empty": ("Create your first category. Files stay where they are.", "Создайте первую категорию. Файлы останутся на своих местах."),
+    "cat.delete_body": ("Delete category \"{name}\"? Model files will stay untouched.", "Удалить категорию «{name}»? Файлы моделей останутся на месте."),
+    "cat.invalid": ("Enter a unique category name (1–60 characters; up to 100 categories).", "Укажите название категории: 1–60 символов; не больше 100 категорий."),
+    "cat.duplicate": ("A category with this name already exists.", "Категория с таким названием уже есть."),
+    "lib.reveal": ("Show in folder", "Показать в папке"),
+    "lib.tree": ("Folder tree", "Дерево папок"),
+    "lib.cards": ("Cards", "Плитки"),
+    "lib.list": ("List", "Список"),
+    "lib.view": ("Library view", "Вид библиотеки"),
+    "lib.full_refresh": ("Full refresh", "Полная проверка"),
+    "parts.search": ("Search parts by name", "Поиск деталей по названию"),
+    "thumb.load": ("Load preview", "Загрузить миниатюру"),
+    "view.iso": ("Isometric", "Изометрия"),
+    "view.top": ("Top", "Сверху"),
+    "view.front": ("Front", "Спереди"),
+    "btn.send_selected": ("Selected to Prepare", "Выбранное в «Подготовку»"),
+    "warn.native_open": ("Open this format in Orca to preserve its original data.", "Откройте этот формат в Orca с сохранением исходных данных."),
+    "lib.scan_note": ("Refresh reuses unchanged folder listings. Full refresh checks skipped folders again. Cloud-only files are skipped. After restarting Orca, read access can be approved once for your chosen folder trees.", "Обновление использует индекс папок. Полная проверка заново проверяет пропущенные папки. Облачные файлы без локальной копии пропускаются. После перезапуска Orca можно один раз разрешить чтение выбранных папок с подпапками."),
     "lib.sort": ("Sort sources", "Сортировка источников"),
     "lib.sort_newest": ("Newest first", "Сначала новые"),
     "lib.sort_name": ("By name", "По названию"),
@@ -141,7 +168,7 @@ STRINGS = {
     "parts.none": ("None", "Снять"),
     "view.reset": ("Reset view", "Сбросить вид"),
     "view.hint": ("Drag to rotate · wheel to zoom · double-click to reset", "Перетаскивайте, чтобы вращать · колесо — масштаб · двойной щелчок — сброс"),
-    "view.empty": ("Select an STL part to see it on the printer bed", "Выберите STL-деталь, чтобы увидеть её на столе принтера"),
+    "view.empty": ("Select an STL / 3MF / OBJ / PLY part to see it on the printer bed", "Выберите STL / 3MF / OBJ / PLY-деталь, чтобы увидеть её на столе принтера"),
     "mode.own": ("PlatePilot layout", "Раскладка PlatePilot"),
     "mode.orca": ("Orca auto-arrange", "Авторасстановка Orca"),
     "mode.gap": ("Gap", "Зазор"),
@@ -184,12 +211,12 @@ STRINGS = {
     "drawer.path_ph": ("Full folder path", "Полный путь к папке"),
     "drawer.add": ("Add", "Добавить"),
     "drawer.formats": ("Formats", "Форматы"),
-    "drawer.formats_note": ("Sources without the selected formats are hidden. Preview and layout work with STL.", "Источники без выбранных форматов скрываются. Просмотр и раскладка доступны для STL."),
+    "drawer.formats_note": ("Sources without the selected formats are hidden. Preview and layout work with STL / 3MF / OBJ / PLY.", "Источники без выбранных форматов скрываются. Просмотр и раскладка доступны для STL / 3MF / OBJ / PLY."),
     "drawer.scan": ("Scanning", "Сканирование"),
     "drawer.recursive": ("Search subfolders", "Искать в подпапках"),
     "drawer.check_on_open": ("Check folders when PlatePilot opens", "Проверять папки при открытии PlatePilot"),
-    "drawer.audit_note": ("Orca asks once before PlatePilot looks into a watched folder, and once for each archive or model folder you open. Files you drop into PlatePilot need no permission.",
-                          "Orca один раз спросит разрешение на просмотр отслеживаемой папки и по одному разу — на каждый архив или папку с моделями, которые вы откроете. Файлам, перетащенным в PlatePilot, разрешения не нужны."),
+    "drawer.audit_note": ("Newly chosen folder trees become available for one-time read approval after restarting Orca. Files copied into PlatePilot need no external-folder approval.",
+                          "Для новых отслеживаемых папок общий доступ на чтение можно разрешить после перезапуска Orca. Файлам, скопированным в PlatePilot, разрешение на внешнюю папку не нужно."),
     "drawer.preview": ("3D preview", "3D-просмотр"),
     "drawer.gpu_preview": ("Draw with the graphics card (WebGL)", "Рисовать видеокартой (WebGL)"),
     "drawer.gpu_note": ("Shows parts of up to 250 000 facets in full and turns smoothly. If the preview looks wrong, turn it off: the simple mode draws up to 30 000 facets.",
@@ -215,7 +242,7 @@ STRINGS = {
     "st.scanned": ("Folders checked · {sources}", "Папки проверены · {sources}"),
     "st.scanned_new": ("Folders checked · {sources} · {n} new", "Папки проверены · {sources} · новых: {n}"),
     "st.importing": ("Adding {name} · {i} of {n} · {pct}%", "Добавляю {name} · {i} из {n} · {pct}%"),
-    "st.import_none": ("Nothing to add: drop ZIP, STL, STEP or 3MF files or a folder with them.", "Добавлять нечего: перетащите ZIP, STL, STEP, 3MF или папку с ними."),
+    "st.import_none": ("Nothing to add: drop ZIP, STL, STEP or 3MF / OBJ / AMF / PLY files or a folder with them.", "Добавлять нечего: перетащите ZIP, STL, STEP, 3MF / OBJ / AMF / PLY или папку с ними."),
     "st.import_skipped": (" Other files skipped: {n}.", " Другие файлы пропущены: {n}."),
     "st.opening": ("Opening…", "Открываю…"),
     "st.opening_picker":("Opening the folder picker…", "Открываю выбор папки…"),
@@ -247,8 +274,8 @@ STRINGS = {
     "lib.mark_seen": ("Mark all as seen", "Отметить все как просмотренные"),
     "lib.no_new": ("No new sources since the last check.", "Новых источников с прошлой проверки нет."),
     "drop.title": ("Drop to add to PlatePilot", "Отпустите, чтобы добавить в PlatePilot"),
-    "drop.note": ("ZIP, STL, STEP, 3MF or a folder with them. The files are copied into PlatePilot's own folder, so Orca does not ask for permission. To watch a folder instead, add it in Settings or paste its path with Ctrl+V.",
-                  "ZIP, STL, STEP, 3MF или папка с ними. Файлы копируются в собственную папку PlatePilot, поэтому Orca не спрашивает разрешения. Чтобы отслеживать папку, добавьте её в «Настройках» или вставьте её путь через Ctrl+V."),
+    "drop.note": ("ZIP, STL, STEP, 3MF / OBJ / AMF / PLY or a folder with them. The files are copied into PlatePilot's own folder, so Orca does not ask for permission. To watch a folder instead, add it in Settings or paste its path with Ctrl+V.",
+                  "ZIP, STL, STEP, 3MF / OBJ / AMF / PLY или папка с ними. Файлы копируются в собственную папку PlatePilot, поэтому Orca не спрашивает разрешения. Чтобы отслеживать папку, добавьте её в «Настройках» или вставьте её путь через Ctrl+V."),
     "src.choose": ("Choose a source", "Выберите источник"),
     "src.choose_note": ("Pick an archive or folder in the library. PlatePilot shows its parts and a preview on the bed.", "Архив или папку из библиотеки слева — PlatePilot покажет её детали и предпросмотр на столе."),
     "src.summary": ("{n} model files · {stl} STL · {path}", "{n} файлов моделей · {stl} STL · {path}"),
@@ -342,7 +369,7 @@ STRINGS = {
     "err.no_settings": ("could not read the settings of the active Orca profile", "не удалось прочитать настройки активного профиля Orca"),
     "err.no_printer_preset": ("no printer profile is selected in Orca", "в Orca не выбран профиль принтера"),
     "err.no_process_preset": ("no process profile is selected in Orca", "в Orca не выбран профиль процесса"),
-    "warn.zip_empty": ("No STL, STEP or 3MF in the archive", "В архиве нет STL, STEP или 3MF"),
+    "warn.zip_empty": ("No STL, STEP or 3MF / OBJ / AMF / PLY in the archive", "В архиве нет STL, STEP или 3MF / OBJ / AMF / PLY"),
     "warn.zip_unreadable": ("Archive not read: {error}", "Архив не прочитан: {error}"),
     "err.archive_outside": ("the archive must be inside a watched folder", "архив должен находиться в выбранной папке"),
     "err.folder_outside": ("the model folder must be inside a watched folder", "папка модели должна находиться внутри отслеживаемой папки"),
@@ -386,7 +413,7 @@ STRINGS = {
     "err.stl_left_folder": ("the STL is no longer in the selected folder", "STL больше не находится в выбранной папке"),
     "err.stl_limit": ("the STL exceeds the {mb} MB limit", "STL превышает лимит {mb} MB"),
     "err.arrange_running": ("Orca auto-arrange is already running", "авторасстановка Orca уже выполняется"),
-    "err.select_stl": ("select at least one STL part", "отметь хотя бы одну STL-деталь"),
+    "err.select_stl": ("select at least one STL / 3MF / OBJ / PLY part", "отметь хотя бы одну STL / 3MF / OBJ / PLY-деталь"),
     "err.too_many_parts": ("one run can arrange at most {n} STL files", "за один запуск можно расставить не более {n} STL"),
     "err.no_bed": ("could not read the printable area of the active printer", "не удалось прочитать рабочую область активного принтера"),
     "err.cli_failed": ("The Orca CLI did not create a project. {detail}", "CLI Orca не создал проект. {detail}"),
@@ -402,13 +429,13 @@ STRINGS = {
     "msg.imported": ("Added to PlatePilot: {files}.", "Добавлено в PlatePilot: {files}."),
     "import.files": ("{n} file|{n} files", "{n} файл|{n} файла|{n} файлов"),
     "import.group": ("Files {time}", "Файлы {time}"),
-    "err.import_type": ("{name}: only ZIP, STL, STEP and 3MF files can be added", "{name}: добавлять можно только ZIP, STL, STEP и 3MF"),
+    "err.import_type": ("{name}: only ZIP, STL, STEP and 3MF / OBJ / AMF / PLY files can be added", "{name}: добавлять можно только ZIP, STL, STEP и 3MF / OBJ / AMF / PLY"),
     "err.import_size": ("{name} is larger than {mb} MB", "{name} больше {mb} MB"),
     "err.import_state": ("the file transfer was interrupted; add the files again", "передача файлов прервалась; добавьте их ещё раз"),
     "err.import_path": ("the name of {name} is too long for PlatePilot's folder", "имя {name} слишком длинное для папки PlatePilot"),
     "err.no_storage": ("PlatePilot's data folder is not available: {error}", "папка данных PlatePilot недоступна: {error}"),
     "err.not_added": ("only sources added to PlatePilot can be deleted", "удалять можно только источники, добавленные в PlatePilot"),
-    "err.paste_path": ("{path} is not a folder or a ZIP, STL, STEP or 3MF file", "{path} — не папка и не файл ZIP, STL, STEP или 3MF"),
+    "err.paste_path": ("{path} is not a folder or a ZIP, STL, STEP or 3MF / OBJ / AMF / PLY file", "{path} — не папка и не файл ZIP, STL, STEP или 3MF / OBJ / AMF / PLY"),
     "err.part_missing": ("part not found", "деталь не найдена"),
     "err.no_preview": ("this part has no preview data", "для этой детали нет данных превью"),
     "err.stl_outside": ("the STL is outside the watched folder", "STL вне отслеживаемой папки"),
@@ -425,6 +452,33 @@ _LANG = "en"
 # here shows in English. Names of Orca's own tabs and buttons follow Orca's translations.
 EXTRA_STRINGS = {
     "de": {
+        "cat.all": "Alle Kategorien",
+        "cat.none": "Ohne Kategorie",
+        "cat.manage": "Kategorien",
+        "cat.create": "Erstellen",
+        "cat.rename": "Umbenennen",
+        "cat.delete": "Kategorie löschen",
+        "cat.name": "Kategoriename",
+        "cat.assign": "Kategorien zuweisen",
+        "cat.save": "Kategorien speichern",
+        "cat.empty": "Erstellen Sie die erste Kategorie. Dateien bleiben an ihrem Platz.",
+        "cat.delete_body": "Kategorie „{name}“ löschen? Die Modelldateien bleiben erhalten.",
+        "cat.invalid": "Geben Sie einen eindeutigen Namen ein (1–60 Zeichen, bis zu 100 Kategorien).",
+        "cat.duplicate": "Eine Kategorie mit diesem Namen existiert bereits.",
+        "lib.reveal": "Im Ordner anzeigen",
+        "lib.tree": "Ordnerbaum",
+        "lib.cards": "Kacheln",
+        "lib.list": "Liste",
+        "lib.view": "Bibliotheksansicht",
+        "lib.full_refresh": "Vollständig aktualisieren",
+        "parts.search": "Teile nach Namen suchen",
+        "thumb.load": "Vorschau laden",
+        "view.iso": "Isometrisch",
+        "view.top": "Oben",
+        "view.front": "Vorne",
+        "btn.send_selected": "Auswahl an Vorbereiten senden",
+        "warn.native_open": "Öffnen Sie dieses Format in Orca, um die Originaldaten zu behalten.",
+        "lib.scan_note": "Die Aktualisierung verwendet unveränderte Ordnerlisten erneut. Die vollständige Aktualisierung prüft übersprungene Ordner. Reine Onlinedateien werden übersprungen.",
         "lib.sort": "Quellen sortieren",
         "lib.sort_newest": "Neueste zuerst",
         "lib.sort_name": "Nach Namen",
@@ -446,7 +500,7 @@ EXTRA_STRINGS = {
         "btn.refresh": "Aktualisieren",
         "btn.folders": "Einstellungen",
         "btn.add_files": "Dateien hinzufügen",
-        "btn.add_files_tip": "ZIP-, STL-, STEP- oder 3MF-Dateien hinzufügen. Sie werden in PlatePilot kopiert, daher fragt Orca nicht nach einer Berechtigung.",
+        "btn.add_files_tip": "ZIP-, STL-, STEP- oder 3MF / OBJ / AMF / PLY-Dateien hinzufügen. Sie werden in PlatePilot kopiert, daher fragt Orca nicht nach einer Berechtigung.",
         "lib.title": "Bibliothek",
         "lib.search": "Nach Namen suchen",
         "lib.all": "Alle",
@@ -456,7 +510,7 @@ EXTRA_STRINGS = {
         "parts.none": "Keine",
         "view.reset": "Ansicht zurücksetzen",
         "view.hint": "Ziehen zum Drehen · Mausrad zum Zoomen · Doppelklick zum Zurücksetzen",
-        "view.empty": "Wählen Sie ein STL-Teil, um es auf dem Druckbett zu sehen",
+        "view.empty": "Wählen Sie ein STL / 3MF / OBJ / PLY-Teil, um es auf dem Druckbett zu sehen",
         "mode.own": "PlatePilot-Anordnung",
         "mode.orca": "Orca-Anordnung",
         "mode.gap": "Abstand",
@@ -491,11 +545,11 @@ EXTRA_STRINGS = {
         "drawer.path_ph": "Vollständiger Ordnerpfad",
         "drawer.add": "Hinzufügen",
         "drawer.formats": "Formate",
-        "drawer.formats_note": "Quellen ohne die gewählten Formate werden ausgeblendet. Vorschau und Anordnung funktionieren mit STL.",
+        "drawer.formats_note": "Quellen ohne die gewählten Formate werden ausgeblendet. Vorschau und Anordnung funktionieren mit STL / 3MF / OBJ / PLY.",
         "drawer.scan": "Durchsuchen",
         "drawer.recursive": "Unterordner durchsuchen",
         "drawer.check_on_open": "Ordner beim Öffnen von PlatePilot prüfen",
-        "drawer.audit_note": "Orca fragt einmal, bevor PlatePilot in einen überwachten Ordner schaut, und einmal für jedes Archiv oder jeden Modellordner, den Sie öffnen. In PlatePilot gezogene Dateien brauchen keine Berechtigung.",
+        "drawer.audit_note": "Nach einem Orca-Neustart können Sie den Lesezugriff für neu gewählte Ordnerbäume erlauben. Kopierte Dateien benötigen keine externe Ordnerfreigabe.",
         "drawer.preview": "3D-Vorschau",
         "drawer.gpu_preview": "Mit der Grafikkarte zeichnen (WebGL)",
         "drawer.gpu_note": "Zeigt Teile mit bis zu 250 000 Facetten vollständig und dreht sie flüssig. Wenn die Vorschau falsch aussieht, schalten Sie es aus: Der einfache Modus zeichnet bis zu 30 000 Facetten.",
@@ -519,7 +573,7 @@ EXTRA_STRINGS = {
         "st.scanned": "Ordner geprüft · {sources}",
         "st.scanned_new": "Ordner geprüft · {sources} · {n} neu",
         "st.importing": "Füge {name} hinzu · {i} von {n} · {pct} %",
-        "st.import_none": "Nichts hinzuzufügen: ZIP-, STL-, STEP- oder 3MF-Dateien oder einen Ordner damit hierher ziehen.",
+        "st.import_none": "Nichts hinzuzufügen: ZIP-, STL-, STEP- oder 3MF / OBJ / AMF / PLY-Dateien oder einen Ordner damit hierher ziehen.",
         "st.import_skipped": " Andere Dateien übersprungen: {n}.",
         "st.opening": "Wird geöffnet…",
         "st.opening_picker": "Ordnerauswahl wird geöffnet…",
@@ -549,7 +603,7 @@ EXTRA_STRINGS = {
         "lib.mark_seen": "Alle als gesehen markieren",
         "lib.no_new": "Keine neuen Quellen seit der letzten Prüfung.",
         "drop.title": "Ablegen, um zu PlatePilot hinzuzufügen",
-        "drop.note": "ZIP, STL, STEP, 3MF oder ein Ordner damit. Die Dateien werden in den eigenen Ordner von PlatePilot kopiert, daher fragt Orca nicht nach einer Berechtigung. Um stattdessen einen Ordner zu überwachen, fügen Sie ihn in den Einstellungen hinzu oder fügen Sie seinen Pfad mit Strg+V ein.",
+        "drop.note": "ZIP, STL, STEP, 3MF / OBJ / AMF / PLY oder ein Ordner damit. Die Dateien werden in den eigenen Ordner von PlatePilot kopiert, daher fragt Orca nicht nach einer Berechtigung. Um stattdessen einen Ordner zu überwachen, fügen Sie ihn in den Einstellungen hinzu oder fügen Sie seinen Pfad mit Strg+V ein.",
         "src.choose": "Quelle wählen",
         "src.choose_note": "Wählen Sie ein Archiv oder einen Ordner in der Bibliothek. PlatePilot zeigt seine Teile und eine Vorschau auf dem Bett.",
         "src.summary": "{n} Modelldateien · {stl} STL · {path}",
@@ -636,7 +690,7 @@ EXTRA_STRINGS = {
         "err.no_settings": "die Einstellungen des aktiven Orca-Profils konnten nicht gelesen werden",
         "err.no_printer_preset": "in Orca ist kein Druckerprofil gewählt",
         "err.no_process_preset": "in Orca ist kein Prozessprofil gewählt",
-        "warn.zip_empty": "Kein STL, STEP oder 3MF im Archiv",
+        "warn.zip_empty": "Kein STL, STEP oder 3MF / OBJ / AMF / PLY im Archiv",
         "warn.zip_unreadable": "Archiv nicht gelesen: {error}",
         "err.archive_outside": "das Archiv muss in einem überwachten Ordner liegen",
         "err.folder_outside": "der Modellordner muss in einem überwachten Ordner liegen",
@@ -675,7 +729,7 @@ EXTRA_STRINGS = {
         "err.stl_left_folder": "die STL ist nicht mehr im gewählten Ordner",
         "err.stl_limit": "die STL überschreitet die Grenze von {mb} MB",
         "err.arrange_running": "die Orca-Anordnung läuft bereits",
-        "err.select_stl": "mindestens ein STL-Teil wählen",
+        "err.select_stl": "mindestens ein STL / 3MF / OBJ / PLY-Teil wählen",
         "err.too_many_parts": "ein Durchlauf kann höchstens {n} STL-Dateien anordnen",
         "err.no_bed": "der druckbare Bereich des aktiven Druckers konnte nicht gelesen werden",
         "err.cli_failed": "Die Orca-Kommandozeile hat kein Projekt erstellt. {detail}",
@@ -689,13 +743,13 @@ EXTRA_STRINGS = {
         "msg.imported": "Zu PlatePilot hinzugefügt: {files}.",
         "import.files": "{n} Datei|{n} Dateien",
         "import.group": "Dateien {time}",
-        "err.import_type": "{name}: nur ZIP-, STL-, STEP- und 3MF-Dateien können hinzugefügt werden",
+        "err.import_type": "{name}: nur ZIP-, STL-, STEP- und 3MF / OBJ / AMF / PLY-Dateien können hinzugefügt werden",
         "err.import_size": "{name} ist größer als {mb} MB",
         "err.import_state": "die Dateiübertragung wurde unterbrochen; fügen Sie die Dateien erneut hinzu",
         "err.import_path": "der Name von {name} ist zu lang für den Ordner von PlatePilot",
         "err.no_storage": "der Datenordner von PlatePilot ist nicht verfügbar: {error}",
         "err.not_added": "nur zu PlatePilot hinzugefügte Quellen können gelöscht werden",
-        "err.paste_path": "{path} ist weder ein Ordner noch eine ZIP-, STL-, STEP- oder 3MF-Datei",
+        "err.paste_path": "{path} ist weder ein Ordner noch eine ZIP-, STL-, STEP- oder 3MF / OBJ / AMF / PLY-Datei",
         "err.part_missing": "Teil nicht gefunden",
         "err.no_preview": "für dieses Teil gibt es keine Vorschaudaten",
         "err.stl_outside": "die STL liegt außerhalb des überwachten Ordners",
@@ -706,6 +760,33 @@ EXTRA_STRINGS = {
         "err.stl_changed": "eine STL hat sich nach der Berechnung geändert; berechnen Sie die Anordnung erneut"
     },
     "fr": {
+        "cat.all": "Toutes les catégories",
+        "cat.none": "Sans catégorie",
+        "cat.manage": "Catégories",
+        "cat.create": "Créer",
+        "cat.rename": "Renommer",
+        "cat.delete": "Supprimer la catégorie",
+        "cat.name": "Nom de catégorie",
+        "cat.assign": "Attribuer des catégories",
+        "cat.save": "Enregistrer les catégories",
+        "cat.empty": "Créez votre première catégorie. Les fichiers restent à leur place.",
+        "cat.delete_body": "Supprimer la catégorie « {name} » ? Les fichiers de modèles sont conservés.",
+        "cat.invalid": "Saisissez un nom unique (1 à 60 caractères, 100 catégories au maximum).",
+        "cat.duplicate": "Une catégorie porte déjà ce nom.",
+        "lib.reveal": "Afficher dans le dossier",
+        "lib.tree": "Arborescence",
+        "lib.cards": "Cartes",
+        "lib.list": "Liste",
+        "lib.view": "Vue de la bibliothèque",
+        "lib.full_refresh": "Actualisation complète",
+        "parts.search": "Rechercher des pièces par nom",
+        "thumb.load": "Charger l’aperçu",
+        "view.iso": "Isométrique",
+        "view.top": "Dessus",
+        "view.front": "Face",
+        "btn.send_selected": "Envoyer la sélection à Préparer",
+        "warn.native_open": "Ouvrez ce format dans Orca pour conserver ses données d’origine.",
+        "lib.scan_note": "L’actualisation réutilise les listes de dossiers inchangées. L’actualisation complète vérifie les dossiers ignorés. Les fichiers uniquement en ligne sont ignorés.",
         "lib.sort": "Trier les sources",
         "lib.sort_newest": "Plus récentes d’abord",
         "lib.sort_name": "Par nom",
@@ -727,7 +808,7 @@ EXTRA_STRINGS = {
         "btn.refresh": "Actualiser",
         "btn.folders": "Paramètres",
         "btn.add_files": "Ajouter des fichiers",
-        "btn.add_files_tip": "Ajouter des fichiers ZIP, STL, STEP ou 3MF. Ils sont copiés dans PlatePilot, donc Orca ne demande pas d’autorisation.",
+        "btn.add_files_tip": "Ajouter des fichiers ZIP, STL, STEP ou 3MF / OBJ / AMF / PLY. Ils sont copiés dans PlatePilot, donc Orca ne demande pas d’autorisation.",
         "lib.title": "Bibliothèque",
         "lib.search": "Rechercher par nom",
         "lib.all": "Tout",
@@ -737,7 +818,7 @@ EXTRA_STRINGS = {
         "parts.none": "Aucune",
         "view.reset": "Réinitialiser la vue",
         "view.hint": "Glisser pour tourner · molette pour zoomer · double-clic pour réinitialiser",
-        "view.empty": "Sélectionnez une pièce STL pour la voir sur le plateau",
+        "view.empty": "Sélectionnez une pièce STL / 3MF / OBJ / PLY pour la voir sur le plateau",
         "mode.own": "Disposition PlatePilot",
         "mode.orca": "Disposition Orca",
         "mode.gap": "Écart",
@@ -772,11 +853,11 @@ EXTRA_STRINGS = {
         "drawer.path_ph": "Chemin complet du dossier",
         "drawer.add": "Ajouter",
         "drawer.formats": "Formats",
-        "drawer.formats_note": "Les sources sans les formats choisis sont masquées. L’aperçu et la disposition fonctionnent avec le STL.",
+        "drawer.formats_note": "Les sources sans les formats choisis sont masquées. L’aperçu et la disposition fonctionnent avec le STL / 3MF / OBJ / PLY.",
         "drawer.scan": "Analyse",
         "drawer.recursive": "Chercher dans les sous-dossiers",
         "drawer.check_on_open": "Vérifier les dossiers à l’ouverture de PlatePilot",
-        "drawer.audit_note": "Orca demande une fois avant que PlatePilot regarde dans un dossier surveillé, et une fois pour chaque archive ou dossier de modèles que vous ouvrez. Les fichiers déposés dans PlatePilot ne demandent aucune autorisation.",
+        "drawer.audit_note": "Après avoir redémarré Orca, vous pouvez autoriser la lecture des nouveaux dossiers et de leurs sous-dossiers. Les fichiers copiés ne demandent pas cet accès.",
         "drawer.preview": "Aperçu 3D",
         "drawer.gpu_preview": "Dessiner avec la carte graphique (WebGL)",
         "drawer.gpu_note": "Affiche entièrement les pièces jusqu’à 250 000 facettes et les tourne en douceur. Si l’aperçu semble faux, désactivez-le : le mode simple dessine jusqu’à 30 000 facettes.",
@@ -800,7 +881,7 @@ EXTRA_STRINGS = {
         "st.scanned": "Dossiers vérifiés · {sources}",
         "st.scanned_new": "Dossiers vérifiés · {sources} · {n} nouveaux",
         "st.importing": "Ajout de {name} · {i} sur {n} · {pct} %",
-        "st.import_none": "Rien à ajouter : déposez des fichiers ZIP, STL, STEP ou 3MF ou un dossier qui en contient.",
+        "st.import_none": "Rien à ajouter : déposez des fichiers ZIP, STL, STEP ou 3MF / OBJ / AMF / PLY ou un dossier qui en contient.",
         "st.import_skipped": " Autres fichiers ignorés : {n}.",
         "st.opening": "Ouverture…",
         "st.opening_picker": "Ouverture du sélecteur de dossier…",
@@ -830,7 +911,7 @@ EXTRA_STRINGS = {
         "lib.mark_seen": "Tout marquer comme vu",
         "lib.no_new": "Aucune nouvelle source depuis la dernière vérification.",
         "drop.title": "Déposer pour ajouter à PlatePilot",
-        "drop.note": "ZIP, STL, STEP, 3MF ou un dossier qui en contient. Les fichiers sont copiés dans le dossier de PlatePilot, donc Orca ne demande pas d’autorisation. Pour surveiller plutôt un dossier, ajoutez-le dans les Paramètres ou collez son chemin avec Ctrl+V.",
+        "drop.note": "ZIP, STL, STEP, 3MF / OBJ / AMF / PLY ou un dossier qui en contient. Les fichiers sont copiés dans le dossier de PlatePilot, donc Orca ne demande pas d’autorisation. Pour surveiller plutôt un dossier, ajoutez-le dans les Paramètres ou collez son chemin avec Ctrl+V.",
         "src.choose": "Choisissez une source",
         "src.choose_note": "Choisissez une archive ou un dossier dans la bibliothèque. PlatePilot montre ses pièces et un aperçu sur le plateau.",
         "src.summary": "{n} fichiers de modèles · {stl} STL · {path}",
@@ -917,7 +998,7 @@ EXTRA_STRINGS = {
         "err.no_settings": "impossible de lire les réglages du profil Orca actif",
         "err.no_printer_preset": "aucun profil d’imprimante n’est choisi dans Orca",
         "err.no_process_preset": "aucun profil de traitement n’est choisi dans Orca",
-        "warn.zip_empty": "Aucun STL, STEP ou 3MF dans l’archive",
+        "warn.zip_empty": "Aucun STL, STEP ou 3MF / OBJ / AMF / PLY dans l’archive",
         "warn.zip_unreadable": "Archive non lue : {error}",
         "err.archive_outside": "l’archive doit être dans un dossier surveillé",
         "err.folder_outside": "le dossier de modèles doit être dans un dossier surveillé",
@@ -956,7 +1037,7 @@ EXTRA_STRINGS = {
         "err.stl_left_folder": "le STL n’est plus dans le dossier choisi",
         "err.stl_limit": "le STL dépasse la limite de {mb} Mo",
         "err.arrange_running": "la disposition Orca est déjà en cours",
-        "err.select_stl": "choisissez au moins une pièce STL",
+        "err.select_stl": "choisissez au moins une pièce STL / 3MF / OBJ / PLY",
         "err.too_many_parts": "un passage peut disposer au plus {n} fichiers STL",
         "err.no_bed": "impossible de lire la zone imprimable de l’imprimante active",
         "err.cli_failed": "La ligne de commande d’Orca n’a pas créé de projet. {detail}",
@@ -970,13 +1051,13 @@ EXTRA_STRINGS = {
         "msg.imported": "Ajouté à PlatePilot : {files}.",
         "import.files": "{n} fichier|{n} fichiers",
         "import.group": "Fichiers {time}",
-        "err.import_type": "{name} : seuls les fichiers ZIP, STL, STEP et 3MF peuvent être ajoutés",
+        "err.import_type": "{name} : seuls les fichiers ZIP, STL, STEP et 3MF / OBJ / AMF / PLY peuvent être ajoutés",
         "err.import_size": "{name} dépasse {mb} Mo",
         "err.import_state": "le transfert des fichiers a été interrompu ; ajoutez-les de nouveau",
         "err.import_path": "le nom de {name} est trop long pour le dossier de PlatePilot",
         "err.no_storage": "le dossier de données de PlatePilot n’est pas disponible : {error}",
         "err.not_added": "seules les sources ajoutées à PlatePilot peuvent être supprimées",
-        "err.paste_path": "{path} n’est ni un dossier ni un fichier ZIP, STL, STEP ou 3MF",
+        "err.paste_path": "{path} n’est ni un dossier ni un fichier ZIP, STL, STEP ou 3MF / OBJ / AMF / PLY",
         "err.part_missing": "pièce introuvable",
         "err.no_preview": "cette pièce n’a pas de données d’aperçu",
         "err.stl_outside": "le STL est en dehors du dossier surveillé",
@@ -987,6 +1068,33 @@ EXTRA_STRINGS = {
         "err.stl_changed": "un STL a changé après le calcul ; recalculez la disposition"
     },
     "es": {
+        "cat.all": "Todas las categorías",
+        "cat.none": "Sin categoría",
+        "cat.manage": "Categorías",
+        "cat.create": "Crear",
+        "cat.rename": "Renombrar",
+        "cat.delete": "Eliminar categoría",
+        "cat.name": "Nombre de categoría",
+        "cat.assign": "Asignar categorías",
+        "cat.save": "Guardar categorías",
+        "cat.empty": "Crea la primera categoría. Los archivos se quedan donde están.",
+        "cat.delete_body": "¿Eliminar la categoría «{name}»? Se conservarán los archivos de los modelos.",
+        "cat.invalid": "Introduce un nombre único (1–60 caracteres, hasta 100 categorías).",
+        "cat.duplicate": "Ya existe una categoría con este nombre.",
+        "lib.reveal": "Mostrar en la carpeta",
+        "lib.tree": "Árbol de carpetas",
+        "lib.cards": "Tarjetas",
+        "lib.list": "Lista",
+        "lib.view": "Vista de biblioteca",
+        "lib.full_refresh": "Actualizar todo",
+        "parts.search": "Buscar piezas por nombre",
+        "thumb.load": "Cargar vista previa",
+        "view.iso": "Isométrica",
+        "view.top": "Superior",
+        "view.front": "Frontal",
+        "btn.send_selected": "Enviar selección a Preparar",
+        "warn.native_open": "Abre este formato en Orca para conservar sus datos originales.",
+        "lib.scan_note": "La actualización reutiliza las listas de carpetas sin cambios. La actualización completa comprueba las carpetas omitidas. Se omiten los archivos solo en línea.",
         "lib.sort": "Ordenar fuentes",
         "lib.sort_newest": "Más recientes primero",
         "lib.sort_name": "Por nombre",
@@ -1008,7 +1116,7 @@ EXTRA_STRINGS = {
         "btn.refresh": "Actualizar",
         "btn.folders": "Ajustes",
         "btn.add_files": "Añadir archivos",
-        "btn.add_files_tip": "Añade archivos ZIP, STL, STEP o 3MF. Se copian en PlatePilot, así que Orca no pide permiso.",
+        "btn.add_files_tip": "Añade archivos ZIP, STL, STEP o 3MF / OBJ / AMF / PLY. Se copian en PlatePilot, así que Orca no pide permiso.",
         "lib.title": "Biblioteca",
         "lib.search": "Buscar por nombre",
         "lib.all": "Todo",
@@ -1018,7 +1126,7 @@ EXTRA_STRINGS = {
         "parts.none": "Ninguna",
         "view.reset": "Restablecer vista",
         "view.hint": "Arrastra para girar · rueda para hacer zoom · doble clic para restablecer",
-        "view.empty": "Selecciona una pieza STL para verla en la cama de la impresora",
+        "view.empty": "Selecciona una pieza STL / 3MF / OBJ / PLY para verla en la cama de la impresora",
         "mode.own": "Distribución PlatePilot",
         "mode.orca": "Organización de Orca",
         "mode.gap": "Separación",
@@ -1053,11 +1161,11 @@ EXTRA_STRINGS = {
         "drawer.path_ph": "Ruta completa de la carpeta",
         "drawer.add": "Añadir",
         "drawer.formats": "Formatos",
-        "drawer.formats_note": "Las fuentes sin los formatos elegidos se ocultan. La vista previa y la distribución funcionan con STL.",
+        "drawer.formats_note": "Las fuentes sin los formatos elegidos se ocultan. La vista previa y la distribución funcionan con STL / 3MF / OBJ / PLY.",
         "drawer.scan": "Búsqueda",
         "drawer.recursive": "Buscar en subcarpetas",
         "drawer.check_on_open": "Revisar las carpetas al abrir PlatePilot",
-        "drawer.audit_note": "Orca pregunta una vez antes de que PlatePilot mire en una carpeta vigilada, y una vez por cada archivo o carpeta de modelos que abras. Los archivos que sueltas en PlatePilot no necesitan permiso.",
+        "drawer.audit_note": "Tras reiniciar Orca, puedes autorizar la lectura de las nuevas carpetas y sus subcarpetas. Los archivos copiados no requieren ese acceso.",
         "drawer.preview": "Vista previa 3D",
         "drawer.gpu_preview": "Dibujar con la tarjeta gráfica (WebGL)",
         "drawer.gpu_note": "Muestra completas las piezas de hasta 250 000 facetas y las gira con fluidez. Si la vista previa se ve mal, desactívalo: el modo simple dibuja hasta 30 000 facetas.",
@@ -1081,7 +1189,7 @@ EXTRA_STRINGS = {
         "st.scanned": "Carpetas revisadas · {sources}",
         "st.scanned_new": "Carpetas revisadas · {sources} · {n} nuevas",
         "st.importing": "Añadiendo {name} · {i} de {n} · {pct} %",
-        "st.import_none": "Nada que añadir: suelta archivos ZIP, STL, STEP o 3MF o una carpeta con ellos.",
+        "st.import_none": "Nada que añadir: suelta archivos ZIP, STL, STEP o 3MF / OBJ / AMF / PLY o una carpeta con ellos.",
         "st.import_skipped": " Otros archivos omitidos: {n}.",
         "st.opening": "Abriendo…",
         "st.opening_picker": "Abriendo el selector de carpetas…",
@@ -1111,7 +1219,7 @@ EXTRA_STRINGS = {
         "lib.mark_seen": "Marcar todo como visto",
         "lib.no_new": "No hay fuentes nuevas desde la última revisión.",
         "drop.title": "Suelta para añadir a PlatePilot",
-        "drop.note": "ZIP, STL, STEP, 3MF o una carpeta con ellos. Los archivos se copian en la carpeta propia de PlatePilot, así que Orca no pide permiso. Para vigilar una carpeta en su lugar, añádela en Ajustes o pega su ruta con Ctrl+V.",
+        "drop.note": "ZIP, STL, STEP, 3MF / OBJ / AMF / PLY o una carpeta con ellos. Los archivos se copian en la carpeta propia de PlatePilot, así que Orca no pide permiso. Para vigilar una carpeta en su lugar, añádela en Ajustes o pega su ruta con Ctrl+V.",
         "src.choose": "Elige una fuente",
         "src.choose_note": "Elige un archivo o una carpeta en la biblioteca. PlatePilot muestra sus piezas y una vista previa en la cama.",
         "src.summary": "{n} archivos de modelos · {stl} STL · {path}",
@@ -1198,7 +1306,7 @@ EXTRA_STRINGS = {
         "err.no_settings": "no se pudieron leer los ajustes del perfil activo de Orca",
         "err.no_printer_preset": "no hay ningún perfil de impresora elegido en Orca",
         "err.no_process_preset": "no hay ningún perfil de proceso elegido en Orca",
-        "warn.zip_empty": "No hay STL, STEP ni 3MF en el archivo",
+        "warn.zip_empty": "No hay STL, STEP ni 3MF / OBJ / AMF / PLY en el archivo",
         "warn.zip_unreadable": "Archivo no leído: {error}",
         "err.archive_outside": "el archivo debe estar dentro de una carpeta vigilada",
         "err.folder_outside": "la carpeta de modelos debe estar dentro de una carpeta vigilada",
@@ -1237,7 +1345,7 @@ EXTRA_STRINGS = {
         "err.stl_left_folder": "el STL ya no está en la carpeta elegida",
         "err.stl_limit": "el STL supera el límite de {mb} MB",
         "err.arrange_running": "la organización de Orca ya está en marcha",
-        "err.select_stl": "elige al menos una pieza STL",
+        "err.select_stl": "elige al menos una pieza STL / 3MF / OBJ / PLY",
         "err.too_many_parts": "una pasada puede organizar como mucho {n} archivos STL",
         "err.no_bed": "no se pudo leer el área imprimible de la impresora activa",
         "err.cli_failed": "La línea de comandos de Orca no creó un proyecto. {detail}",
@@ -1251,13 +1359,13 @@ EXTRA_STRINGS = {
         "msg.imported": "Añadido a PlatePilot: {files}.",
         "import.files": "{n} archivo|{n} archivos",
         "import.group": "Archivos {time}",
-        "err.import_type": "{name}: solo se pueden añadir archivos ZIP, STL, STEP y 3MF",
+        "err.import_type": "{name}: solo se pueden añadir archivos ZIP, STL, STEP y 3MF / OBJ / AMF / PLY",
         "err.import_size": "{name} supera {mb} MB",
         "err.import_state": "la transferencia de archivos se interrumpió; vuelve a añadirlos",
         "err.import_path": "el nombre de {name} es demasiado largo para la carpeta de PlatePilot",
         "err.no_storage": "la carpeta de datos de PlatePilot no está disponible: {error}",
         "err.not_added": "solo se pueden eliminar las fuentes añadidas a PlatePilot",
-        "err.paste_path": "{path} no es una carpeta ni un archivo ZIP, STL, STEP o 3MF",
+        "err.paste_path": "{path} no es una carpeta ni un archivo ZIP, STL, STEP o 3MF / OBJ / AMF / PLY",
         "err.part_missing": "pieza no encontrada",
         "err.no_preview": "esta pieza no tiene datos de vista previa",
         "err.stl_outside": "el STL está fuera de la carpeta vigilada",
@@ -1268,6 +1376,33 @@ EXTRA_STRINGS = {
         "err.stl_changed": "un STL cambió después del cálculo; vuelve a calcular la distribución"
     },
     "pt_BR": {
+        "cat.all": "Todas as categorias",
+        "cat.none": "Sem categoria",
+        "cat.manage": "Categorias",
+        "cat.create": "Criar",
+        "cat.rename": "Renomear",
+        "cat.delete": "Excluir categoria",
+        "cat.name": "Nome da categoria",
+        "cat.assign": "Atribuir categorias",
+        "cat.save": "Salvar categorias",
+        "cat.empty": "Crie a primeira categoria. Os arquivos ficam onde estão.",
+        "cat.delete_body": "Excluir a categoria “{name}”? Os arquivos dos modelos serão mantidos.",
+        "cat.invalid": "Digite um nome único (1 a 60 caracteres, até 100 categorias).",
+        "cat.duplicate": "Já existe uma categoria com esse nome.",
+        "lib.reveal": "Mostrar na pasta",
+        "lib.tree": "Árvore de pastas",
+        "lib.cards": "Cartões",
+        "lib.list": "Lista",
+        "lib.view": "Visualização da biblioteca",
+        "lib.full_refresh": "Atualização completa",
+        "parts.search": "Buscar peças por nome",
+        "thumb.load": "Carregar prévia",
+        "view.iso": "Isométrica",
+        "view.top": "Superior",
+        "view.front": "Frontal",
+        "btn.send_selected": "Enviar seleção para Preparar",
+        "warn.native_open": "Abra este formato no Orca para preservar os dados originais.",
+        "lib.scan_note": "A atualização reutiliza as listas de pastas sem alterações. A atualização completa verifica pastas ignoradas. Arquivos apenas online são ignorados.",
         "lib.sort": "Ordenar fontes",
         "lib.sort_newest": "Mais recentes primeiro",
         "lib.sort_name": "Por nome",
@@ -1289,7 +1424,7 @@ EXTRA_STRINGS = {
         "btn.refresh": "Atualizar",
         "btn.folders": "Configurações",
         "btn.add_files": "Adicionar arquivos",
-        "btn.add_files_tip": "Adicione arquivos ZIP, STL, STEP ou 3MF. Eles são copiados para o PlatePilot, então o Orca não pede permissão.",
+        "btn.add_files_tip": "Adicione arquivos ZIP, STL, STEP ou 3MF / OBJ / AMF / PLY. Eles são copiados para o PlatePilot, então o Orca não pede permissão.",
         "lib.title": "Biblioteca",
         "lib.search": "Buscar pelo nome",
         "lib.all": "Tudo",
@@ -1299,7 +1434,7 @@ EXTRA_STRINGS = {
         "parts.none": "Nenhuma",
         "view.reset": "Redefinir vista",
         "view.hint": "Arraste para girar · roda para zoom · clique duplo para redefinir",
-        "view.empty": "Selecione uma peça STL para vê-la na mesa da impressora",
+        "view.empty": "Selecione uma peça STL / 3MF / OBJ / PLY para vê-la na mesa da impressora",
         "mode.own": "Layout do PlatePilot",
         "mode.orca": "Organização do Orca",
         "mode.gap": "Espaço",
@@ -1334,11 +1469,11 @@ EXTRA_STRINGS = {
         "drawer.path_ph": "Caminho completo da pasta",
         "drawer.add": "Adicionar",
         "drawer.formats": "Formatos",
-        "drawer.formats_note": "Fontes sem os formatos escolhidos ficam ocultas. A pré-visualização e o layout funcionam com STL.",
+        "drawer.formats_note": "Fontes sem os formatos escolhidos ficam ocultas. A pré-visualização e o layout funcionam com STL / 3MF / OBJ / PLY.",
         "drawer.scan": "Busca",
         "drawer.recursive": "Buscar em subpastas",
         "drawer.check_on_open": "Verificar as pastas ao abrir o PlatePilot",
-        "drawer.audit_note": "O Orca pergunta uma vez antes de o PlatePilot olhar uma pasta monitorada, e uma vez para cada arquivo compactado ou pasta de modelos que você abrir. Arquivos soltos no PlatePilot não precisam de permissão.",
+        "drawer.audit_note": "Após reiniciar o Orca, você pode autorizar a leitura das novas pastas e subpastas. Arquivos copiados não exigem esse acesso.",
         "drawer.preview": "Pré-visualização 3D",
         "drawer.gpu_preview": "Desenhar com a placa de vídeo (WebGL)",
         "drawer.gpu_note": "Mostra completas as peças de até 250 000 facetas e gira com suavidade. Se a pré-visualização parecer errada, desligue: o modo simples desenha até 30 000 facetas.",
@@ -1362,7 +1497,7 @@ EXTRA_STRINGS = {
         "st.scanned": "Pastas verificadas · {sources}",
         "st.scanned_new": "Pastas verificadas · {sources} · {n} novas",
         "st.importing": "Adicionando {name} · {i} de {n} · {pct}%",
-        "st.import_none": "Nada a adicionar: solte arquivos ZIP, STL, STEP ou 3MF ou uma pasta com eles.",
+        "st.import_none": "Nada a adicionar: solte arquivos ZIP, STL, STEP ou 3MF / OBJ / AMF / PLY ou uma pasta com eles.",
         "st.import_skipped": " Outros arquivos ignorados: {n}.",
         "st.opening": "Abrindo…",
         "st.opening_picker": "Abrindo o seletor de pastas…",
@@ -1392,7 +1527,7 @@ EXTRA_STRINGS = {
         "lib.mark_seen": "Marcar tudo como visto",
         "lib.no_new": "Nenhuma fonte nova desde a última verificação.",
         "drop.title": "Solte para adicionar ao PlatePilot",
-        "drop.note": "ZIP, STL, STEP, 3MF ou uma pasta com eles. Os arquivos são copiados para a pasta do próprio PlatePilot, então o Orca não pede permissão. Para monitorar uma pasta em vez disso, adicione-a nas Configurações ou cole o caminho com Ctrl+V.",
+        "drop.note": "ZIP, STL, STEP, 3MF / OBJ / AMF / PLY ou uma pasta com eles. Os arquivos são copiados para a pasta do próprio PlatePilot, então o Orca não pede permissão. Para monitorar uma pasta em vez disso, adicione-a nas Configurações ou cole o caminho com Ctrl+V.",
         "src.choose": "Escolha uma fonte",
         "src.choose_note": "Escolha um arquivo compactado ou uma pasta na biblioteca. O PlatePilot mostra as peças e uma pré-visualização na mesa.",
         "src.summary": "{n} arquivos de modelos · {stl} STL · {path}",
@@ -1479,7 +1614,7 @@ EXTRA_STRINGS = {
         "err.no_settings": "não foi possível ler as configurações do perfil ativo do Orca",
         "err.no_printer_preset": "nenhum perfil de impressora está escolhido no Orca",
         "err.no_process_preset": "nenhum perfil de processo está escolhido no Orca",
-        "warn.zip_empty": "Nenhum STL, STEP ou 3MF no arquivo",
+        "warn.zip_empty": "Nenhum STL, STEP ou 3MF / OBJ / AMF / PLY no arquivo",
         "warn.zip_unreadable": "Arquivo não lido: {error}",
         "err.archive_outside": "o arquivo compactado precisa estar dentro de uma pasta monitorada",
         "err.folder_outside": "a pasta de modelos precisa estar dentro de uma pasta monitorada",
@@ -1518,7 +1653,7 @@ EXTRA_STRINGS = {
         "err.stl_left_folder": "o STL não está mais na pasta escolhida",
         "err.stl_limit": "o STL passa do limite de {mb} MB",
         "err.arrange_running": "a organização do Orca já está em andamento",
-        "err.select_stl": "escolha pelo menos uma peça STL",
+        "err.select_stl": "escolha pelo menos uma peça STL / 3MF / OBJ / PLY",
         "err.too_many_parts": "uma execução pode organizar no máximo {n} arquivos STL",
         "err.no_bed": "não foi possível ler a área de impressão da impressora ativa",
         "err.cli_failed": "A linha de comando do Orca não criou um projeto. {detail}",
@@ -1532,13 +1667,13 @@ EXTRA_STRINGS = {
         "msg.imported": "Adicionado ao PlatePilot: {files}.",
         "import.files": "{n} arquivo|{n} arquivos",
         "import.group": "Arquivos {time}",
-        "err.import_type": "{name}: só é possível adicionar arquivos ZIP, STL, STEP e 3MF",
+        "err.import_type": "{name}: só é possível adicionar arquivos ZIP, STL, STEP e 3MF / OBJ / AMF / PLY",
         "err.import_size": "{name} é maior que {mb} MB",
         "err.import_state": "a transferência dos arquivos foi interrompida; adicione-os de novo",
         "err.import_path": "o nome de {name} é longo demais para a pasta do PlatePilot",
         "err.no_storage": "a pasta de dados do PlatePilot não está disponível: {error}",
         "err.not_added": "só é possível excluir fontes adicionadas ao PlatePilot",
-        "err.paste_path": "{path} não é uma pasta nem um arquivo ZIP, STL, STEP ou 3MF",
+        "err.paste_path": "{path} não é uma pasta nem um arquivo ZIP, STL, STEP ou 3MF / OBJ / AMF / PLY",
         "err.part_missing": "peça não encontrada",
         "err.no_preview": "esta peça não tem dados de pré-visualização",
         "err.stl_outside": "o STL está fora da pasta monitorada",
@@ -1549,6 +1684,33 @@ EXTRA_STRINGS = {
         "err.stl_changed": "um STL mudou depois do cálculo; calcule o layout de novo"
     },
     "it": {
+        "cat.all": "Tutte le categorie",
+        "cat.none": "Senza categoria",
+        "cat.manage": "Categorie",
+        "cat.create": "Crea",
+        "cat.rename": "Rinomina",
+        "cat.delete": "Elimina categoria",
+        "cat.name": "Nome categoria",
+        "cat.assign": "Assegna categorie",
+        "cat.save": "Salva categorie",
+        "cat.empty": "Crea la prima categoria. I file restano dove sono.",
+        "cat.delete_body": "Eliminare la categoria «{name}»? I file dei modelli saranno conservati.",
+        "cat.invalid": "Inserisci un nome univoco (1–60 caratteri, fino a 100 categorie).",
+        "cat.duplicate": "Esiste già una categoria con questo nome.",
+        "lib.reveal": "Mostra nella cartella",
+        "lib.tree": "Albero delle cartelle",
+        "lib.cards": "Schede",
+        "lib.list": "Elenco",
+        "lib.view": "Vista della libreria",
+        "lib.full_refresh": "Aggiorna tutto",
+        "parts.search": "Cerca parti per nome",
+        "thumb.load": "Carica anteprima",
+        "view.iso": "Isometrica",
+        "view.top": "Dall’alto",
+        "view.front": "Frontale",
+        "btn.send_selected": "Invia selezione a Prepara",
+        "warn.native_open": "Apri questo formato in Orca per conservare i dati originali.",
+        "lib.scan_note": "L’aggiornamento riusa gli elenchi delle cartelle invariate. L’aggiornamento completo controlla le cartelle saltate. I file solo online vengono ignorati.",
         "lib.sort": "Ordina le fonti",
         "lib.sort_newest": "Più recenti prima",
         "lib.sort_name": "Per nome",
@@ -1570,7 +1732,7 @@ EXTRA_STRINGS = {
         "btn.refresh": "Aggiorna",
         "btn.folders": "Impostazioni",
         "btn.add_files": "Aggiungi file",
-        "btn.add_files_tip": "Aggiungi file ZIP, STL, STEP o 3MF. Vengono copiati in PlatePilot, quindi Orca non chiede il permesso.",
+        "btn.add_files_tip": "Aggiungi file ZIP, STL, STEP o 3MF / OBJ / AMF / PLY. Vengono copiati in PlatePilot, quindi Orca non chiede il permesso.",
         "lib.title": "Libreria",
         "lib.search": "Cerca per nome",
         "lib.all": "Tutto",
@@ -1580,7 +1742,7 @@ EXTRA_STRINGS = {
         "parts.none": "Nessuna",
         "view.reset": "Ripristina vista",
         "view.hint": "Trascina per ruotare · rotella per lo zoom · doppio clic per ripristinare",
-        "view.empty": "Seleziona una parte STL per vederla sul piatto della stampante",
+        "view.empty": "Seleziona una parte STL / 3MF / OBJ / PLY per vederla sul piatto della stampante",
         "mode.own": "Disposizione PlatePilot",
         "mode.orca": "Disposizione di Orca",
         "mode.gap": "Distanza",
@@ -1615,11 +1777,11 @@ EXTRA_STRINGS = {
         "drawer.path_ph": "Percorso completo della cartella",
         "drawer.add": "Aggiungi",
         "drawer.formats": "Formati",
-        "drawer.formats_note": "Le fonti senza i formati scelti sono nascoste. L’anteprima e la disposizione funzionano con STL.",
+        "drawer.formats_note": "Le fonti senza i formati scelti sono nascoste. L’anteprima e la disposizione funzionano con STL / 3MF / OBJ / PLY.",
         "drawer.scan": "Ricerca",
         "drawer.recursive": "Cerca nelle sottocartelle",
         "drawer.check_on_open": "Controlla le cartelle all’apertura di PlatePilot",
-        "drawer.audit_note": "Orca chiede una volta prima che PlatePilot guardi in una cartella monitorata, e una volta per ogni archivio o cartella di modelli che apri. I file trascinati in PlatePilot non richiedono permessi.",
+        "drawer.audit_note": "Dopo aver riavviato Orca, puoi consentire la lettura delle nuove cartelle e sottocartelle. I file copiati non richiedono tale accesso.",
         "drawer.preview": "Anteprima 3D",
         "drawer.gpu_preview": "Disegna con la scheda grafica (WebGL)",
         "drawer.gpu_note": "Mostra per intero le parti fino a 250 000 facce e le ruota con fluidità. Se l’anteprima sembra sbagliata, disattivala: la modalità semplice disegna fino a 30 000 facce.",
@@ -1643,7 +1805,7 @@ EXTRA_STRINGS = {
         "st.scanned": "Cartelle controllate · {sources}",
         "st.scanned_new": "Cartelle controllate · {sources} · {n} nuove",
         "st.importing": "Aggiunta di {name} · {i} di {n} · {pct}%",
-        "st.import_none": "Niente da aggiungere: trascina file ZIP, STL, STEP o 3MF o una cartella che li contiene.",
+        "st.import_none": "Niente da aggiungere: trascina file ZIP, STL, STEP o 3MF / OBJ / AMF / PLY o una cartella che li contiene.",
         "st.import_skipped": " Altri file saltati: {n}.",
         "st.opening": "Apertura…",
         "st.opening_picker": "Apertura della scelta cartella…",
@@ -1673,7 +1835,7 @@ EXTRA_STRINGS = {
         "lib.mark_seen": "Segna tutto come visto",
         "lib.no_new": "Nessuna nuova fonte dall’ultimo controllo.",
         "drop.title": "Rilascia per aggiungere a PlatePilot",
-        "drop.note": "ZIP, STL, STEP, 3MF o una cartella che li contiene. I file vengono copiati nella cartella di PlatePilot, quindi Orca non chiede il permesso. Per monitorare invece una cartella, aggiungila in Impostazioni o incolla il percorso con Ctrl+V.",
+        "drop.note": "ZIP, STL, STEP, 3MF / OBJ / AMF / PLY o una cartella che li contiene. I file vengono copiati nella cartella di PlatePilot, quindi Orca non chiede il permesso. Per monitorare invece una cartella, aggiungila in Impostazioni o incolla il percorso con Ctrl+V.",
         "src.choose": "Scegli una fonte",
         "src.choose_note": "Scegli un archivio o una cartella nella libreria. PlatePilot mostra le parti e un’anteprima sul piatto.",
         "src.summary": "{n} file di modelli · {stl} STL · {path}",
@@ -1760,7 +1922,7 @@ EXTRA_STRINGS = {
         "err.no_settings": "impossibile leggere le impostazioni del profilo Orca attivo",
         "err.no_printer_preset": "in Orca non è scelto alcun profilo stampante",
         "err.no_process_preset": "in Orca non è scelto alcun profilo di processo",
-        "warn.zip_empty": "Nessun STL, STEP o 3MF nell’archivio",
+        "warn.zip_empty": "Nessun STL, STEP o 3MF / OBJ / AMF / PLY nell’archivio",
         "warn.zip_unreadable": "Archivio non letto: {error}",
         "err.archive_outside": "l’archivio deve stare in una cartella monitorata",
         "err.folder_outside": "la cartella di modelli deve stare in una cartella monitorata",
@@ -1799,7 +1961,7 @@ EXTRA_STRINGS = {
         "err.stl_left_folder": "lo STL non è più nella cartella scelta",
         "err.stl_limit": "lo STL supera il limite di {mb} MB",
         "err.arrange_running": "la disposizione di Orca è già in corso",
-        "err.select_stl": "scegli almeno una parte STL",
+        "err.select_stl": "scegli almeno una parte STL / 3MF / OBJ / PLY",
         "err.too_many_parts": "un passaggio può disporre al massimo {n} file STL",
         "err.no_bed": "impossibile leggere l’area di stampa della stampante attiva",
         "err.cli_failed": "La riga di comando di Orca non ha creato un progetto. {detail}",
@@ -1813,13 +1975,13 @@ EXTRA_STRINGS = {
         "msg.imported": "Aggiunto a PlatePilot: {files}.",
         "import.files": "{n} file|{n} file",
         "import.group": "File {time}",
-        "err.import_type": "{name}: si possono aggiungere solo file ZIP, STL, STEP e 3MF",
+        "err.import_type": "{name}: si possono aggiungere solo file ZIP, STL, STEP e 3MF / OBJ / AMF / PLY",
         "err.import_size": "{name} supera {mb} MB",
         "err.import_state": "il trasferimento dei file si è interrotto; aggiungili di nuovo",
         "err.import_path": "il nome di {name} è troppo lungo per la cartella di PlatePilot",
         "err.no_storage": "la cartella dati di PlatePilot non è disponibile: {error}",
         "err.not_added": "si possono eliminare solo le fonti aggiunte a PlatePilot",
-        "err.paste_path": "{path} non è una cartella né un file ZIP, STL, STEP o 3MF",
+        "err.paste_path": "{path} non è una cartella né un file ZIP, STL, STEP o 3MF / OBJ / AMF / PLY",
         "err.part_missing": "parte non trovata",
         "err.no_preview": "questa parte non ha dati di anteprima",
         "err.stl_outside": "lo STL è fuori dalla cartella monitorata",
@@ -1830,6 +1992,33 @@ EXTRA_STRINGS = {
         "err.stl_changed": "uno STL è cambiato dopo il calcolo; calcola di nuovo la disposizione"
     },
     "tr": {
+        "cat.all": "Tüm kategoriler",
+        "cat.none": "Kategorisiz",
+        "cat.manage": "Kategoriler",
+        "cat.create": "Oluştur",
+        "cat.rename": "Yeniden adlandır",
+        "cat.delete": "Kategoriyi sil",
+        "cat.name": "Kategori adı",
+        "cat.assign": "Kategori ata",
+        "cat.save": "Kategorileri kaydet",
+        "cat.empty": "İlk kategorinizi oluşturun. Dosyalar yerinde kalır.",
+        "cat.delete_body": "“{name}” kategorisi silinsin mi? Model dosyaları korunur.",
+        "cat.invalid": "Benzersiz bir ad girin (1–60 karakter, en çok 100 kategori).",
+        "cat.duplicate": "Bu adla bir kategori zaten var.",
+        "lib.reveal": "Klasörde göster",
+        "lib.tree": "Klasör ağacı",
+        "lib.cards": "Kartlar",
+        "lib.list": "Liste",
+        "lib.view": "Kitaplık görünümü",
+        "lib.full_refresh": "Tam yenileme",
+        "parts.search": "Parçaları ada göre ara",
+        "thumb.load": "Önizlemeyi yükle",
+        "view.iso": "İzometrik",
+        "view.top": "Üst",
+        "view.front": "Ön",
+        "btn.send_selected": "Seçimi Hazırla’ya gönder",
+        "warn.native_open": "Özgün verileri korumak için bu biçimi Orca’da açın.",
+        "lib.scan_note": "Yenileme değişmeyen klasör listelerini kullanır. Tam yenileme atlanan klasörleri denetler. Yalnızca çevrimiçi dosyalar atlanır.",
         "lib.sort": "Kaynakları sırala",
         "lib.sort_newest": "En yeniler önce",
         "lib.sort_name": "Ada göre",
@@ -1851,7 +2040,7 @@ EXTRA_STRINGS = {
         "btn.refresh": "Yenile",
         "btn.folders": "Ayarlar",
         "btn.add_files": "Dosya ekle",
-        "btn.add_files_tip": "ZIP, STL, STEP veya 3MF dosyaları ekleyin. PlatePilot'a kopyalanırlar, bu yüzden Orca izin istemez.",
+        "btn.add_files_tip": "ZIP, STL, STEP veya 3MF / OBJ / AMF / PLY dosyaları ekleyin. PlatePilot'a kopyalanırlar, bu yüzden Orca izin istemez.",
         "lib.title": "Kütüphane",
         "lib.search": "Ada göre ara",
         "lib.all": "Tümü",
@@ -1861,7 +2050,7 @@ EXTRA_STRINGS = {
         "parts.none": "Hiçbiri",
         "view.reset": "Görünümü sıfırla",
         "view.hint": "Döndürmek için sürükleyin · yakınlaştırmak için tekerlek · sıfırlamak için çift tıklayın",
-        "view.empty": "Yazıcı yatağında görmek için bir STL parçası seçin",
+        "view.empty": "Yazıcı yatağında görmek için bir STL / 3MF / OBJ / PLY parçası seçin",
         "mode.own": "PlatePilot yerleşimi",
         "mode.orca": "Orca yerleşimi",
         "mode.gap": "Boşluk",
@@ -1896,11 +2085,11 @@ EXTRA_STRINGS = {
         "drawer.path_ph": "Tam klasör yolu",
         "drawer.add": "Ekle",
         "drawer.formats": "Biçimler",
-        "drawer.formats_note": "Seçili biçimleri içermeyen kaynaklar gizlenir. Ön izleme ve yerleşim STL ile çalışır.",
+        "drawer.formats_note": "Seçili biçimleri içermeyen kaynaklar gizlenir. Ön izleme ve yerleşim STL / 3MF / OBJ / PLY ile çalışır.",
         "drawer.scan": "Tarama",
         "drawer.recursive": "Alt klasörlerde ara",
         "drawer.check_on_open": "PlatePilot açılırken klasörleri kontrol et",
-        "drawer.audit_note": "Orca, PlatePilot izlenen bir klasöre bakmadan önce bir kez ve açtığınız her arşiv ya da model klasörü için bir kez sorar. PlatePilot'a sürüklenen dosyalar izin gerektirmez.",
+        "drawer.audit_note": "Orca yeniden başlatılınca yeni seçilen klasör ve alt klasörler için okuma izni verebilirsiniz. Kopyalanan dosyalar bu izni gerektirmez.",
         "drawer.preview": "3B ön izleme",
         "drawer.gpu_preview": "Ekran kartıyla çiz (WebGL)",
         "drawer.gpu_note": "250 000 yüzeye kadar parçaları tam gösterir ve akıcı döndürür. Ön izleme yanlış görünürse kapatın: basit mod 30 000 yüzeye kadar çizer.",
@@ -1924,7 +2113,7 @@ EXTRA_STRINGS = {
         "st.scanned": "Klasörler kontrol edildi · {sources}",
         "st.scanned_new": "Klasörler kontrol edildi · {sources} · {n} yeni",
         "st.importing": "{name} ekleniyor · {i}/{n} · %{pct}",
-        "st.import_none": "Eklenecek bir şey yok: ZIP, STL, STEP veya 3MF dosyalarını ya da bunları içeren bir klasörü bırakın.",
+        "st.import_none": "Eklenecek bir şey yok: ZIP, STL, STEP veya 3MF / OBJ / AMF / PLY dosyalarını ya da bunları içeren bir klasörü bırakın.",
         "st.import_skipped": " Atlanan diğer dosyalar: {n}.",
         "st.opening": "Açılıyor…",
         "st.opening_picker": "Klasör seçici açılıyor…",
@@ -1954,7 +2143,7 @@ EXTRA_STRINGS = {
         "lib.mark_seen": "Tümünü görüldü olarak işaretle",
         "lib.no_new": "Son kontrolden bu yana yeni kaynak yok.",
         "drop.title": "PlatePilot'a eklemek için bırakın",
-        "drop.note": "ZIP, STL, STEP, 3MF veya bunları içeren bir klasör. Dosyalar PlatePilot'un kendi klasörüne kopyalanır, bu yüzden Orca izin istemez. Bunun yerine bir klasörü izlemek için onu Ayarlar'da ekleyin veya yolunu Ctrl+V ile yapıştırın.",
+        "drop.note": "ZIP, STL, STEP, 3MF / OBJ / AMF / PLY veya bunları içeren bir klasör. Dosyalar PlatePilot'un kendi klasörüne kopyalanır, bu yüzden Orca izin istemez. Bunun yerine bir klasörü izlemek için onu Ayarlar'da ekleyin veya yolunu Ctrl+V ile yapıştırın.",
         "src.choose": "Bir kaynak seçin",
         "src.choose_note": "Kütüphanede bir arşiv veya klasör seçin. PlatePilot parçalarını ve yatakta bir ön izlemesini gösterir.",
         "src.summary": "{n} model dosyası · {stl} STL · {path}",
@@ -2041,7 +2230,7 @@ EXTRA_STRINGS = {
         "err.no_settings": "etkin Orca profilinin ayarları okunamadı",
         "err.no_printer_preset": "Orca'da yazıcı profili seçili değil",
         "err.no_process_preset": "Orca'da işlem profili seçili değil",
-        "warn.zip_empty": "Arşivde STL, STEP veya 3MF yok",
+        "warn.zip_empty": "Arşivde STL, STEP veya 3MF / OBJ / AMF / PLY yok",
         "warn.zip_unreadable": "Arşiv okunamadı: {error}",
         "err.archive_outside": "arşiv izlenen bir klasörün içinde olmalı",
         "err.folder_outside": "model klasörü izlenen bir klasörün içinde olmalı",
@@ -2080,7 +2269,7 @@ EXTRA_STRINGS = {
         "err.stl_left_folder": "STL artık seçili klasörde değil",
         "err.stl_limit": "STL {mb} MB sınırını aşıyor",
         "err.arrange_running": "Orca yerleşimi zaten çalışıyor",
-        "err.select_stl": "en az bir STL parçası seçin",
+        "err.select_stl": "en az bir STL / 3MF / OBJ / PLY parçası seçin",
         "err.too_many_parts": "bir çalıştırmada en fazla {n} STL dosyası hizalanabilir",
         "err.no_bed": "etkin yazıcının yazdırılabilir alanı okunamadı",
         "err.cli_failed": "Orca komut satırı proje oluşturmadı. {detail}",
@@ -2094,13 +2283,13 @@ EXTRA_STRINGS = {
         "msg.imported": "PlatePilot'a eklendi: {files}.",
         "import.files": "{n} dosya",
         "import.group": "Dosyalar {time}",
-        "err.import_type": "{name}: yalnızca ZIP, STL, STEP ve 3MF dosyaları eklenebilir",
+        "err.import_type": "{name}: yalnızca ZIP, STL, STEP ve 3MF / OBJ / AMF / PLY dosyaları eklenebilir",
         "err.import_size": "{name} {mb} MB'den büyük",
         "err.import_state": "dosya aktarımı kesildi; dosyaları yeniden ekleyin",
         "err.import_path": "{name} adı PlatePilot klasörü için çok uzun",
         "err.no_storage": "PlatePilot veri klasörü kullanılamıyor: {error}",
         "err.not_added": "yalnızca PlatePilot'a eklenen kaynaklar silinebilir",
-        "err.paste_path": "{path} bir klasör ya da ZIP, STL, STEP veya 3MF dosyası değil",
+        "err.paste_path": "{path} bir klasör ya da ZIP, STL, STEP veya 3MF / OBJ / AMF / PLY dosyası değil",
         "err.part_missing": "parça bulunamadı",
         "err.no_preview": "bu parçanın ön izleme verisi yok",
         "err.stl_outside": "STL izlenen klasörün dışında",
@@ -2111,6 +2300,33 @@ EXTRA_STRINGS = {
         "err.stl_changed": "hesaplamadan sonra bir STL değişti; yerleşimi yeniden hesaplayın"
     },
     "ja": {
+        "cat.all": "すべてのカテゴリ",
+        "cat.none": "未分類",
+        "cat.manage": "カテゴリ",
+        "cat.create": "作成",
+        "cat.rename": "名前を変更",
+        "cat.delete": "カテゴリを削除",
+        "cat.name": "カテゴリ名",
+        "cat.assign": "カテゴリを割り当て",
+        "cat.save": "カテゴリを保存",
+        "cat.empty": "最初のカテゴリを作成します。ファイルは移動しません。",
+        "cat.delete_body": "カテゴリ「{name}」を削除しますか？モデルファイルは残ります。",
+        "cat.invalid": "重複しない名前を入力してください（1～60文字、最大100カテゴリ）。",
+        "cat.duplicate": "同じ名前のカテゴリがすでにあります。",
+        "lib.reveal": "フォルダーに表示",
+        "lib.tree": "フォルダーツリー",
+        "lib.cards": "カード",
+        "lib.list": "リスト",
+        "lib.view": "ライブラリ表示",
+        "lib.full_refresh": "完全更新",
+        "parts.search": "名前でパーツを検索",
+        "thumb.load": "プレビューを読み込む",
+        "view.iso": "等角",
+        "view.top": "上面",
+        "view.front": "正面",
+        "btn.send_selected": "選択したパーツを準備へ送る",
+        "warn.native_open": "元のデータを保持するには、この形式を Orca で開きます。",
+        "lib.scan_note": "更新では変更のないフォルダー一覧を再利用します。完全更新ではスキップされたフォルダーも確認します。オンラインのみのファイルはスキップします。",
         "lib.sort": "ソースの並べ替え",
         "lib.sort_newest": "新しい順",
         "lib.sort_name": "名前順",
@@ -2132,7 +2348,7 @@ EXTRA_STRINGS = {
         "btn.refresh": "更新",
         "btn.folders": "設定",
         "btn.add_files": "ファイルを追加",
-        "btn.add_files_tip": "ZIP、STL、STEP、3MF ファイルを追加します。PlatePilot にコピーされるので、Orca は許可を求めません。",
+        "btn.add_files_tip": "ZIP、STL、STEP、3MF / OBJ / AMF / PLY ファイルを追加します。PlatePilot にコピーされるので、Orca は許可を求めません。",
         "lib.title": "ライブラリ",
         "lib.search": "名前で検索",
         "lib.all": "すべて",
@@ -2142,7 +2358,7 @@ EXTRA_STRINGS = {
         "parts.none": "なし",
         "view.reset": "表示をリセット",
         "view.hint": "ドラッグで回転 · ホイールで拡大縮小 · ダブルクリックでリセット",
-        "view.empty": "STL パーツを選ぶとプリンターのベッド上に表示されます",
+        "view.empty": "STL / 3MF / OBJ / PLY パーツを選ぶとプリンターのベッド上に表示されます",
         "mode.own": "PlatePilot の配置",
         "mode.orca": "Orca のレイアウト",
         "mode.gap": "間隔",
@@ -2177,11 +2393,11 @@ EXTRA_STRINGS = {
         "drawer.path_ph": "フォルダーのフルパス",
         "drawer.add": "追加",
         "drawer.formats": "形式",
-        "drawer.formats_note": "選んだ形式を含まないソースは非表示になります。プレビューと配置は STL で動作します。",
+        "drawer.formats_note": "選んだ形式を含まないソースは非表示になります。プレビューと配置は STL / 3MF / OBJ / PLY で動作します。",
         "drawer.scan": "スキャン",
         "drawer.recursive": "サブフォルダーも検索",
         "drawer.check_on_open": "PlatePilot を開いたときにフォルダーを確認",
-        "drawer.audit_note": "PlatePilot が監視フォルダーを見る前に Orca が 1 回、開くアーカイブやモデルフォルダーごとに 1 回確認します。PlatePilot にドロップしたファイルは許可不要です。",
+        "drawer.audit_note": "Orca の再起動後、新しい監視フォルダーとそのサブフォルダーの読み取りを許可できます。コピーされたファイルにこの許可は不要です。",
         "drawer.preview": "3D プレビュー",
         "drawer.gpu_preview": "グラフィックカードで描画（WebGL）",
         "drawer.gpu_note": "250 000 面までのパーツを完全に表示し、滑らかに回転します。表示がおかしい場合はオフにしてください：簡易モードは 30 000 面まで描画します。",
@@ -2205,7 +2421,7 @@ EXTRA_STRINGS = {
         "st.scanned": "フォルダー確認済み · {sources}",
         "st.scanned_new": "フォルダー確認済み · {sources} · 新規 {n}",
         "st.importing": "{name} を追加中 · {i}/{n} · {pct}%",
-        "st.import_none": "追加するものがありません：ZIP、STL、STEP、3MF ファイルまたはそれらを含むフォルダーをドロップしてください。",
+        "st.import_none": "追加するものがありません：ZIP、STL、STEP、3MF / OBJ / AMF / PLY ファイルまたはそれらを含むフォルダーをドロップしてください。",
         "st.import_skipped": " その他のファイルをスキップ：{n}。",
         "st.opening": "開いています…",
         "st.opening_picker": "フォルダー選択を開いています…",
@@ -2235,7 +2451,7 @@ EXTRA_STRINGS = {
         "lib.mark_seen": "すべて既読にする",
         "lib.no_new": "前回の確認以降、新しいソースはありません。",
         "drop.title": "ドロップして PlatePilot に追加",
-        "drop.note": "ZIP、STL、STEP、3MF またはそれらを含むフォルダー。ファイルは PlatePilot 専用のフォルダーにコピーされるので、Orca は許可を求めません。代わりにフォルダーを監視するには、設定で追加するか Ctrl+V でパスを貼り付けてください。",
+        "drop.note": "ZIP、STL、STEP、3MF / OBJ / AMF / PLY またはそれらを含むフォルダー。ファイルは PlatePilot 専用のフォルダーにコピーされるので、Orca は許可を求めません。代わりにフォルダーを監視するには、設定で追加するか Ctrl+V でパスを貼り付けてください。",
         "src.choose": "ソースを選択",
         "src.choose_note": "ライブラリでアーカイブかフォルダーを選んでください。PlatePilot がパーツとベッド上のプレビューを表示します。",
         "src.summary": "モデルファイル {n} · STL {stl} · {path}",
@@ -2322,7 +2538,7 @@ EXTRA_STRINGS = {
         "err.no_settings": "アクティブな Orca プロファイルの設定を読めませんでした",
         "err.no_printer_preset": "Orca でプリンタープロファイルが選ばれていません",
         "err.no_process_preset": "Orca でプロセスプロファイルが選ばれていません",
-        "warn.zip_empty": "アーカイブに STL、STEP、3MF がありません",
+        "warn.zip_empty": "アーカイブに STL、STEP、3MF / OBJ / AMF / PLY がありません",
         "warn.zip_unreadable": "アーカイブを読めません：{error}",
         "err.archive_outside": "アーカイブは監視フォルダー内にある必要があります",
         "err.folder_outside": "モデルフォルダーは監視フォルダー内にある必要があります",
@@ -2361,7 +2577,7 @@ EXTRA_STRINGS = {
         "err.stl_left_folder": "STL が選んだフォルダー内にありません",
         "err.stl_limit": "STL が {mb} MB の上限を超えています",
         "err.arrange_running": "Orca のレイアウトは既に実行中です",
-        "err.select_stl": "STL パーツを 1 つ以上選んでください",
+        "err.select_stl": "STL / 3MF / OBJ / PLY パーツを 1 つ以上選んでください",
         "err.too_many_parts": "1 回でレイアウトできる STL ファイルは最大 {n} 個です",
         "err.no_bed": "アクティブなプリンターの造形可能領域を読めませんでした",
         "err.cli_failed": "Orca のコマンドラインがプロジェクトを作成しませんでした。{detail}",
@@ -2375,13 +2591,13 @@ EXTRA_STRINGS = {
         "msg.imported": "PlatePilot に追加しました：{files}。",
         "import.files": "{n} 個のファイル",
         "import.group": "ファイル {time}",
-        "err.import_type": "{name}：追加できるのは ZIP、STL、STEP、3MF ファイルだけです",
+        "err.import_type": "{name}：追加できるのは ZIP、STL、STEP、3MF / OBJ / AMF / PLY ファイルだけです",
         "err.import_size": "{name} は {mb} MB を超えています",
         "err.import_state": "ファイルの転送が中断されました。もう一度追加してください",
         "err.import_path": "{name} の名前は PlatePilot のフォルダーには長すぎます",
         "err.no_storage": "PlatePilot のデータフォルダーを使えません：{error}",
         "err.not_added": "削除できるのは PlatePilot に追加したソースだけです",
-        "err.paste_path": "{path} はフォルダーでも ZIP、STL、STEP、3MF ファイルでもありません",
+        "err.paste_path": "{path} はフォルダーでも ZIP、STL、STEP、3MF / OBJ / AMF / PLY ファイルでもありません",
         "err.part_missing": "パーツが見つかりません",
         "err.no_preview": "このパーツにはプレビューのデータがありません",
         "err.stl_outside": "STL が監視フォルダーの外にあります",
@@ -2392,6 +2608,33 @@ EXTRA_STRINGS = {
         "err.stl_changed": "計算後に STL が変わりました。配置を計算し直してください"
     },
     "zh_CN": {
+        "cat.all": "全部分类",
+        "cat.none": "未分类",
+        "cat.manage": "分类",
+        "cat.create": "创建",
+        "cat.rename": "重命名",
+        "cat.delete": "删除分类",
+        "cat.name": "分类名称",
+        "cat.assign": "分配分类",
+        "cat.save": "保存分类",
+        "cat.empty": "创建第一个分类。文件会留在原处。",
+        "cat.delete_body": "删除分类“{name}”？模型文件将保留。",
+        "cat.invalid": "请输入唯一名称（1–60 个字符，最多 100 个分类）。",
+        "cat.duplicate": "同名分类已存在。",
+        "lib.reveal": "在文件夹中显示",
+        "lib.tree": "文件夹树",
+        "lib.cards": "卡片",
+        "lib.list": "列表",
+        "lib.view": "模型库视图",
+        "lib.full_refresh": "完整刷新",
+        "parts.search": "按名称搜索零件",
+        "thumb.load": "加载预览",
+        "view.iso": "等轴测",
+        "view.top": "俯视",
+        "view.front": "正视",
+        "btn.send_selected": "将选中零件发送到准备",
+        "warn.native_open": "在 Orca 中打开此格式以保留原始数据。",
+        "lib.scan_note": "刷新会复用未变更的目录列表。完整刷新会重新检查跳过的文件夹。仅在线文件会被跳过。",
         "lib.sort": "来源排序",
         "lib.sort_newest": "最新优先",
         "lib.sort_name": "按名称",
@@ -2413,7 +2656,7 @@ EXTRA_STRINGS = {
         "btn.refresh": "刷新",
         "btn.folders": "设置",
         "btn.add_files": "添加文件",
-        "btn.add_files_tip": "添加 ZIP、STL、STEP 或 3MF 文件。它们会复制到 PlatePilot 中，因此 Orca 不会请求权限。",
+        "btn.add_files_tip": "添加 ZIP、STL、STEP 或 3MF / OBJ / AMF / PLY 文件。它们会复制到 PlatePilot 中，因此 Orca 不会请求权限。",
         "lib.title": "模型库",
         "lib.search": "按名称搜索",
         "lib.all": "全部",
@@ -2423,7 +2666,7 @@ EXTRA_STRINGS = {
         "parts.none": "全不选",
         "view.reset": "重置视图",
         "view.hint": "拖动旋转 · 滚轮缩放 · 双击重置",
-        "view.empty": "选择一个 STL 零件，在打印机热床上查看",
+        "view.empty": "选择一个 STL / 3MF / OBJ / PLY 零件，在打印机热床上查看",
         "mode.own": "PlatePilot 排布",
         "mode.orca": "Orca 自动摆放",
         "mode.gap": "间距",
@@ -2458,11 +2701,11 @@ EXTRA_STRINGS = {
         "drawer.path_ph": "文件夹完整路径",
         "drawer.add": "添加",
         "drawer.formats": "格式",
-        "drawer.formats_note": "不含所选格式的来源会被隐藏。预览和排布适用于 STL。",
+        "drawer.formats_note": "不含所选格式的来源会被隐藏。预览和排布适用于 STL / 3MF / OBJ / PLY。",
         "drawer.scan": "扫描",
         "drawer.recursive": "搜索子文件夹",
         "drawer.check_on_open": "打开 PlatePilot 时检查文件夹",
-        "drawer.audit_note": "PlatePilot 查看监视文件夹之前，Orca 会询问一次；你每打开一个压缩包或模型文件夹，也会询问一次。拖入 PlatePilot 的文件无需权限。",
+        "drawer.audit_note": "重启 Orca 后，可以授权读取新选的文件夹及其子文件夹。已复制到插件的文件无需此权限。",
         "drawer.preview": "3D 预览",
         "drawer.gpu_preview": "使用显卡绘制（WebGL）",
         "drawer.gpu_note": "完整显示不超过 250 000 个面的零件，并能流畅旋转。如果预览显示异常，请关闭：简易模式最多绘制 30 000 个面。",
@@ -2486,7 +2729,7 @@ EXTRA_STRINGS = {
         "st.scanned": "文件夹已检查 · {sources}",
         "st.scanned_new": "文件夹已检查 · {sources} · 新增 {n}",
         "st.importing": "正在添加 {name} · {i}/{n} · {pct}%",
-        "st.import_none": "没有可添加的内容：请拖入 ZIP、STL、STEP 或 3MF 文件或包含它们的文件夹。",
+        "st.import_none": "没有可添加的内容：请拖入 ZIP、STL、STEP 或 3MF / OBJ / AMF / PLY 文件或包含它们的文件夹。",
         "st.import_skipped": " 已跳过其他文件：{n}。",
         "st.opening": "正在打开…",
         "st.opening_picker": "正在打开文件夹选择器…",
@@ -2516,7 +2759,7 @@ EXTRA_STRINGS = {
         "lib.mark_seen": "全部标记为已查看",
         "lib.no_new": "自上次检查以来没有新来源。",
         "drop.title": "拖放以添加到 PlatePilot",
-        "drop.note": "ZIP、STL、STEP、3MF 或包含它们的文件夹。文件会复制到 PlatePilot 自己的文件夹中，因此 Orca 不会请求权限。如果想改为监视某个文件夹，请在设置中添加，或用 Ctrl+V 粘贴其路径。",
+        "drop.note": "ZIP、STL、STEP、3MF / OBJ / AMF / PLY 或包含它们的文件夹。文件会复制到 PlatePilot 自己的文件夹中，因此 Orca 不会请求权限。如果想改为监视某个文件夹，请在设置中添加，或用 Ctrl+V 粘贴其路径。",
         "src.choose": "选择来源",
         "src.choose_note": "在模型库中选择一个压缩包或文件夹。PlatePilot 会显示其中的零件和热床上的预览。",
         "src.summary": "{n} 个模型文件 · {stl} 个 STL · {path}",
@@ -2603,7 +2846,7 @@ EXTRA_STRINGS = {
         "err.no_settings": "无法读取当前 Orca 配置的设置",
         "err.no_printer_preset": "Orca 中未选择打印机配置",
         "err.no_process_preset": "Orca 中未选择工艺配置",
-        "warn.zip_empty": "压缩包中没有 STL、STEP 或 3MF",
+        "warn.zip_empty": "压缩包中没有 STL、STEP 或 3MF / OBJ / AMF / PLY",
         "warn.zip_unreadable": "无法读取压缩包：{error}",
         "err.archive_outside": "压缩包必须位于监视的文件夹内",
         "err.folder_outside": "模型文件夹必须位于监视的文件夹内",
@@ -2642,7 +2885,7 @@ EXTRA_STRINGS = {
         "err.stl_left_folder": "STL 已不在所选文件夹中",
         "err.stl_limit": "STL 超过 {mb} MB 的限制",
         "err.arrange_running": "Orca 自动摆放已在运行",
-        "err.select_stl": "请至少选择一个 STL 零件",
+        "err.select_stl": "请至少选择一个 STL / 3MF / OBJ / PLY 零件",
         "err.too_many_parts": "一次最多可摆放 {n} 个 STL 文件",
         "err.no_bed": "无法读取当前打印机的可打印区域",
         "err.cli_failed": "Orca 命令行没有生成项目。{detail}",
@@ -2656,13 +2899,13 @@ EXTRA_STRINGS = {
         "msg.imported": "已添加到 PlatePilot：{files}。",
         "import.files": "{n} 个文件",
         "import.group": "文件 {time}",
-        "err.import_type": "{name}：只能添加 ZIP、STL、STEP 和 3MF 文件",
+        "err.import_type": "{name}：只能添加 ZIP、STL、STEP 和 3MF / OBJ / AMF / PLY 文件",
         "err.import_size": "{name} 大于 {mb} MB",
         "err.import_state": "文件传输中断；请重新添加文件",
         "err.import_path": "{name} 的名称对 PlatePilot 文件夹来说太长",
         "err.no_storage": "PlatePilot 的数据文件夹不可用：{error}",
         "err.not_added": "只能删除添加到 PlatePilot 的来源",
-        "err.paste_path": "{path} 不是文件夹，也不是 ZIP、STL、STEP 或 3MF 文件",
+        "err.paste_path": "{path} 不是文件夹，也不是 ZIP、STL、STEP 或 3MF / OBJ / AMF / PLY 文件",
         "err.part_missing": "未找到零件",
         "err.no_preview": "此零件没有预览数据",
         "err.stl_outside": "STL 位于监视的文件夹之外",
@@ -2886,6 +3129,11 @@ body button.more{width:calc(100% - 4px);margin:10px 2px 4px;justify-content:flex
 .dialog{width:min(460px,100%);background:var(--bg);border:1px solid var(--line);border-radius:14px;box-shadow:0 30px 60px -20px rgb(0 0 0/.45);padding:20px}
 .dialog h2{margin:0 0 8px;font-size:16px}.dialog .body{color:var(--muted);overflow-wrap:anywhere;white-space:pre-line}.dialog .actions{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
 @media(max-width:1000px){body{overflow:auto;display:block}.workspace{grid-template-columns:1fr}.library{max-height:320px}.split{grid-template-columns:1fr}.viewer{height:300px}.printer{display:none}.appbar-actions{margin-left:auto}}
+
+.library-tools{display:flex;gap:6px;margin:6px 12px}.library-tools select{flex:1;min-width:0}.library-tools button{padding:0 8px}.folder-tree{max-height:210px;overflow:auto;margin:6px 12px}.folder-tree summary{color:var(--muted);cursor:pointer}.tree-item{display:flex;width:100%;height:auto;min-height:28px;justify-content:flex-start;background:transparent;border:0;text-align:left;overflow-wrap:anywhere;white-space:normal}.tree-item.on{color:var(--accent);background:var(--accent-soft)}
+.thumb{flex:none!important;width:64px;height:58px;padding:2px;overflow:hidden;background:var(--surface-2)}.thumb img{width:100%;height:100%;object-fit:contain}.thumb svg.ic{width:26px;height:26px}.source-actions{display:flex;flex-direction:column;gap:2px}.source-tags{font-size:11px;color:var(--accent);overflow-wrap:anywhere}.list.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));align-content:start;gap:6px}.cards .source{display:flex;flex-direction:column;align-items:stretch;margin:0}.cards .thumb{width:100%;height:100px}.cards .source-actions{flex-direction:row;justify-content:flex-end}.cards .more,.cards .empty{grid-column:1/-1}
+.category-row{display:flex;gap:6px;align-items:center;margin:8px 0}.category-row input[data-catname]{flex:1;min-width:40px}.category-row input[type=checkbox]{width:18px;height:18px}.category-row button{padding:0 7px}.category-dialog{width:min(650px,95vw);max-height:85vh;overflow:auto}.part .thumb{width:60px;height:48px}.view-angles{display:flex;gap:4px;position:absolute;bottom:40px;left:12px;z-index:3}.view-angles button{height:25px;padding:0 7px;font-size:11px}.part-search{margin:8px 12px}.part-search input{width:100%}
+@media(max-width:1000px){.library{max-height:65vh;min-height:360px}.category-row{flex-wrap:wrap}}
 </style>
 </head>
 <body>
@@ -2913,7 +3161,7 @@ body button.more{width:calc(100% - 4px);margin:10px 2px 4px;justify-content:flex
 <header class="appbar">
  <div class="brand"><div class="brand-mark"><svg><use href="#i-logo"/></svg></div><div><h1>PlatePilot</h1><small data-i18n="app.tagline">Model library and plate planner</small></div></div>
  <div id="printer" class="printer"><span class="name muted" data-i18n="app.loading_profile">Loading the printer profile…</span></div>
- <div class="appbar-actions"><button id="scan" class="primary"><svg class="ic"><use href="#i-refresh"/></svg><span data-i18n="btn.refresh">Refresh</span></button><button id="addFiles" data-i18n-title="btn.add_files_tip" title="Add ZIP, STL, STEP or 3MF files"><svg class="ic"><use href="#i-file-plus"/></svg><span data-i18n="btn.add_files">Add files</span></button><input id="filePick" type="file" multiple accept=".zip,.stl,.step,.stp,.3mf" hidden><div class="donate"><button id="support" aria-haspopup="menu" aria-expanded="false" data-i18n-title="btn.support_tip" title="Support PlatePilot with Telegram Stars"><svg class="ic-support" viewBox="0 0 24 24"><use href="#i-support"/></svg><span data-i18n="btn.support">Support</span></button><div id="donateMenu" class="donate-menu" role="menu" hidden><b data-i18n="donate.title">Support with Telegram Stars</b><div class="donate-amounts"><button role="menuitem" data-amount="50">50 ⭐</button><button role="menuitem" data-amount="100">100 ⭐</button><button role="menuitem" data-amount="250">250 ⭐</button><button role="menuitem" data-amount="500">500 ⭐</button></div><button role="menuitem" class="ghost donate-custom" data-amount="custom" data-i18n="donate.custom">Custom amount…</button><small class="muted" data-i18n="donate.note">Telegram opens the payment window. Voluntary — just a thank-you.</small></div></div><button id="openSettings"><svg class="ic"><use href="#i-sliders"/></svg><span data-i18n="btn.folders">Settings</span></button></div>
+ <div class="appbar-actions"><button id="scan" class="primary"><svg class="ic"><use href="#i-refresh"/></svg><span data-i18n="btn.refresh">Refresh</span></button><button id="addFiles" data-i18n-title="btn.add_files_tip" title="Add ZIP, STL, STEP or 3MF files"><svg class="ic"><use href="#i-file-plus"/></svg><span data-i18n="btn.add_files">Add files</span></button><input id="filePick" type="file" multiple accept=".zip,.stl,.step,.stp,.3mf,.obj,.amf,.ply" hidden><div class="donate"><button id="support" aria-haspopup="menu" aria-expanded="false" data-i18n-title="btn.support_tip" title="Support PlatePilot with Telegram Stars"><svg class="ic-support" viewBox="0 0 24 24"><use href="#i-support"/></svg><span data-i18n="btn.support">Support</span></button><div id="donateMenu" class="donate-menu" role="menu" hidden><b data-i18n="donate.title">Support with Telegram Stars</b><div class="donate-amounts"><button role="menuitem" data-amount="50">50 ⭐</button><button role="menuitem" data-amount="100">100 ⭐</button><button role="menuitem" data-amount="250">250 ⭐</button><button role="menuitem" data-amount="500">500 ⭐</button></div><button role="menuitem" class="ghost donate-custom" data-amount="custom" data-i18n="donate.custom">Custom amount…</button><small class="muted" data-i18n="donate.note">Telegram opens the payment window. Voluntary — just a thank-you.</small></div></div><button id="openSettings"><svg class="ic"><use href="#i-sliders"/></svg><span data-i18n="btn.folders">Settings</span></button></div>
 </header>
 <div class="progress"></div>
 
@@ -2924,6 +3172,9 @@ body button.more{width:calc(100% - 4px);margin:10px 2px 4px;justify-content:flex
   <div class="rootbar" id="rootBar" hidden><select id="rootFilter" data-i18n-title="lib.folder_tip" title="Show the sources of one folder only"></select></div>
   <div class="rootbar"><select id="librarySort" data-i18n-title="lib.sort" title="Sort sources" aria-label="Sort sources"><option value="newest" data-i18n="lib.sort_newest">Newest first</option><option value="name" data-i18n="lib.sort_name">By name</option><option value="recent" data-i18n="lib.sort_recent">Recently opened</option></select></div>
   <div class="chips" id="kindChips"><button class="chip on" data-kind="all" data-i18n="lib.all">All</button><button class="chip" data-kind="new"><span data-i18n="lib.new">New</span><span id="newCount" class="n"></span></button><button class="chip" data-kind="zip">ZIP</button><button class="chip" data-kind="folder" data-i18n="lib.folders">Folders</button><button id="addedChip" class="chip" data-kind="added" data-i18n="lib.added" hidden>Added</button><button id="favoritesChip" class="chip" aria-pressed="false" data-i18n="lib.favorites">Favorites</button><button id="markSeen" class="chip ghost end" data-i18n="lib.mark_seen" hidden>Mark all as seen</button></div>
+  <div class="library-tools"><select id="categoryFilter" aria-label="Categories"></select><button id="manageCategories" data-i18n="cat.manage">Categories</button></div>
+  <div class="library-tools"><select id="libraryView" data-i18n-title="lib.view"><option value="cards" data-i18n="lib.cards">Cards</option><option value="list" data-i18n="lib.list">List</option></select><button id="fullRefresh" data-i18n="lib.full_refresh">Full refresh</button></div>
+  <details class="folder-tree"><summary data-i18n="lib.tree">Folder tree</summary><div id="folderTree"></div></details>
   <div id="archives" class="list"></div>
  </section>
 
@@ -2931,13 +3182,14 @@ body button.more{width:calc(100% - 4px);margin:10px 2px 4px;justify-content:flex
   <div id="sourceHead" class="card source-head"></div>
   <div class="split">
    <div class="card parts">
-    <div class="card-head"><h2 id="partsTitle" data-i18n="parts.title">Parts</h2><span id="partCount" class="count">0</span><span class="spacer"></span><button id="toBasket" class="small" data-i18n="basket.add" data-i18n-title="basket.add_tip" title="Put the ticked parts in the basket">To basket</button><button id="basketTab" class="ghost" hidden></button><button id="all" class="ghost" data-i18n="parts.all">All</button><button id="none" class="ghost" data-i18n="parts.none">None</button></div>
+    <div class="card-head"><h2 id="partsTitle" data-i18n="parts.title">Parts</h2><span id="partCount" class="count">0</span><span class="spacer"></span><button id="sendSelected" class="small" data-i18n="btn.send_selected">Selected to Prepare</button><button id="toBasket" class="small" data-i18n="basket.add" data-i18n-title="basket.add_tip" title="Put the ticked parts in the basket">To basket</button><button id="basketTab" class="ghost" hidden></button><button id="all" class="ghost" data-i18n="parts.all">All</button><button id="none" class="ghost" data-i18n="parts.none">None</button></div>
     <div id="orientBar" class="orient-bar" hidden><span id="orientNote"></span><button id="turnAll" class="small" data-i18n-title="btn.turn_all_tip" title="Turn every suggested part"></button></div>
+    <div class="part-search"><input id="partFilter" data-i18n-ph="parts.search" placeholder="Search parts by name"></div>
     <div id="parts" class="part-list"></div>
     <div id="basketList" class="part-list" hidden></div>
    </div>
    <div class="card viewer">
-    <canvas id="view"></canvas><canvas id="viewGl" aria-hidden="true"></canvas>
+    <div class="view-angles"><button id="viewIso" data-i18n="view.iso">Isometric</button><button id="viewTop" data-i18n="view.top">Top</button><button id="viewFront" data-i18n="view.front">Front</button></div><canvas id="view"></canvas><canvas id="viewGl" aria-hidden="true"></canvas>
     <div class="hud"><div class="t"><b id="viewTitle"></b><span id="viewMeta" class="muted"></span></div><span id="plateNav" class="plate-nav" hidden><button id="platePrev" class="icon" data-i18n-title="view.plate_prev" title="Previous plate">&#8249;</button><button id="plateShow" class="primary small"><svg class="ic"><use href="#i-cube"/></svg><span id="plateShowText"></span></button><button id="plateNext" class="icon" data-i18n-title="view.plate_next" title="Next plate">&#8250;</button></span><button id="resetView" class="icon" data-i18n-title="view.reset" title="Reset view" hidden><svg class="ic"><use href="#i-target"/></svg></button></div>
     <div id="viewHint" class="hint" data-i18n="view.hint" hidden>Drag to rotate · wheel to zoom · double-click to reset</div>
     <div id="viewEmpty" class="empty"><svg class="ic"><use href="#i-cube"/></svg><div data-i18n="view.empty">Select an STL part to see it on the printer bed</div></div>
@@ -2975,7 +3227,7 @@ body button.more{width:calc(100% - 4px);margin:10px 2px 4px;justify-content:flex
    <div class="row"><input id="folder" data-i18n-ph="drawer.path_ph" placeholder="Full folder path"><button id="addFolder"><svg class="ic"><use href="#i-plus"/></svg><span data-i18n="drawer.add">Add</span></button></div>
   </div>
   <div class="section"><h3 data-i18n="drawer.formats">Formats</h3><p data-i18n="drawer.formats_note">Sources without the selected formats are hidden.</p>
-   <div class="chips" style="padding:0"><label class="chip on" data-type="stl"><input type="checkbox" id="modelStl" hidden checked>STL</label><label class="chip on" data-type="step"><input type="checkbox" id="modelStep" hidden checked>STEP / STP</label><label class="chip on" data-type="3mf"><input type="checkbox" id="model3mf" hidden checked>3MF</label></div>
+   <p class="muted" data-i18n="lib.scan_note"></p><div class="chips" style="padding:0"><label class="chip on" data-type="stl"><input type="checkbox" id="modelStl" hidden checked>STL</label><label class="chip on" data-type="step"><input type="checkbox" id="modelStep" hidden checked>STEP / STP</label><label class="chip on" data-type="3mf"><input type="checkbox" id="model3mf" hidden checked>3MF</label><label class="chip on"><input type="checkbox" id="modelObj" hidden checked>OBJ</label><label class="chip on"><input type="checkbox" id="modelAmf" hidden checked>AMF</label><label class="chip on"><input type="checkbox" id="modelPly" hidden checked>PLY</label></div>
   </div>
   <div class="section"><h3 data-i18n="drawer.scan">Scanning</h3>
    <label class="toggle"><span data-i18n="drawer.recursive">Search subfolders</span><input id="recursive" class="switch" type="checkbox" checked></label>
@@ -2997,12 +3249,13 @@ body button.more{width:calc(100% - 4px);margin:10px 2px 4px;justify-content:flex
 
 <div id="drop" class="drop" hidden><div class="drop-card"><svg class="ic"><use href="#i-plus"/></svg><h2 data-i18n="drop.title">Drop to add to PlatePilot</h2><p data-i18n="drop.note">ZIP, STL, STEP, 3MF or a folder with them.</p></div></div>
 <div id="zoom" class="modal" hidden><div class="zoom" role="dialog" aria-modal="true"><div class="zoom-head"><h2 id="zoomTitle"></h2><span id="zoomMeta"></span><button id="zoom3d" class="primary small view3d-zoom" data-i18n-title="plan.view3d_tip" title="See this plate in 3D"><svg class="ic"><use href="#i-cube"/></svg><span data-i18n="plan.view3d">3D</span></button><button id="zoomPrev" class="icon" data-i18n-title="plan.prev" title="Previous plate">&#8249;</button><button id="zoomNext" class="icon" data-i18n-title="plan.next" title="Next plate">&#8250;</button><button id="zoomClose" data-i18n="plan.close">Close</button></div><div class="zoom-body"><div id="zoomPlate"></div><ol id="zoomList" class="zoom-list"></ol></div></div></div>
+<div id="categoryDialog" class="modal" hidden><div class="dialog category-dialog" role="dialog" aria-modal="true" aria-labelledby="categoryTitle"><h2 id="categoryTitle" data-i18n="cat.manage">Categories</h2><p id="categoryTarget" class="muted"></p><div class="row"><input id="categoryName" maxlength="60" data-i18n-ph="cat.name" placeholder="Category name"><button id="createCategory" data-i18n="cat.create">Create</button></div><div id="categoryRows"></div><div class="actions"><button id="categoryClose" data-i18n="modal.cancel">Close</button><button id="saveCategories" class="primary" data-i18n="cat.save">Save categories</button></div></div></div>
 <div id="modal" class="modal" hidden><div class="dialog"><h2 id="modalTitle" data-i18n="modal.confirm">Confirm</h2><div id="modalText" class="body"></div><div class="actions"><button id="modalNo" data-i18n="modal.cancel">Cancel</button><button id="modalYes" class="primary" data-i18n="modal.continue">Continue</button></div></div></div>
 
 <script>
 const $=id=>document.getElementById(id);
-const S={view:'source',basket:{items:[],total:0},previewMember:null,plateView:null,archives:[],folders:[],selected:null,selectedKind:null,selectedName:'',selectedAdded:false,parts:[],profile:null,config:{},mesh:null,drag:null,busy:false,scanning:false,importing:false,importWait:null,replyTimer:null,lastScan:0,showOther:false,favoritesOnly:false,pending:null,nativeTick:null,mode:'own',kind:'all',plan:null,previewIndex:-1,strings:{},lang:'en',platform:'windows'};
-const IMPORT_RE=/\.(zip|stl|step|stp|3mf)$/i,CHUNK=1536*1024;
+const S={view:'source',basket:{items:[],total:0},previewMember:null,plateView:null,archives:[],folders:[],selected:null,selectedKind:null,selectedName:'',selectedAdded:false,parts:[],profile:null,config:{},mesh:null,drag:null,busy:false,scanning:false,importing:false,importWait:null,replyTimer:null,lastScan:0,showOther:false,favoritesOnly:false,categories:[],category:'',treePath:'',partsToken:0,pending:null,nativeTick:null,mode:'own',kind:'all',plan:null,previewIndex:-1,strings:{},lang:'en',platform:'windows'};
+const IMPORT_RE=/\.(zip|stl|step|stp|3mf|obj|amf|ply)$/i,CHUNK=1536*1024;
 const PALETTE=['#14b8a6','#6366f1','#f59e0b','#ec4899','#0ea5e9','#84cc16','#a855f7','#f97316'];
 const icon=n=>`<svg class="ic"><use href="#i-${n}"/></svg>`;
 function t(key,values={}){return String(S.strings[key]??key).replace(/\{(\w+)\}/g,(m,k)=>values[k]??m)}
@@ -3016,11 +3269,11 @@ function status(text,level='info'){$('status').textContent=text;$('statusbar').c
 function setBusy(b){S.busy=b;document.body.classList.toggle('busy',b);$('scan').disabled=b;clearTimeout(S.replyTimer);if(b)S.replyTimer=setTimeout(noAnswer,30000);updateActions()}
 /* a plugin call that fails inside Orca never answers; the page must not stay busy forever */
 function noAnswer(){if(!S.busy||S.importing||S.nativeTick)return;S.scanning=false;setBusy(false);status(t('st.no_answer'),'error')}
-function meshPart(p){return (p.filetype==='stl'||p.filetype==='3mf')&&p.member&&!p.blocked}
+function meshPart(p){return (['stl','3mf','obj','ply'].includes(p.filetype))&&p.member&&!p.blocked}
 function selectedStl(){return S.parts.filter(p=>p.included&&meshPart(p))}
 function inBasket(){return S.view==='basket'}
 function renderBasket(){const b=S.basket,on=inBasket();$('partsTitle').textContent=on?t('basket.title'):t('parts.title');$('basketTab').hidden=!on&&!b.items.length;$('basketTab').textContent=on?t('basket.back'):t('basket.show',{n:b.total});$('basketTab').classList.toggle('on',on);
- $('parts').hidden=on;$('basketList').hidden=!on;$('all').hidden=on;$('none').hidden=on;$('toBasket').hidden=on;if(on)$('orientBar').hidden=true;else renderOrientBar();
+ $('partFilter').parentElement.hidden=on;$('parts').hidden=on;$('basketList').hidden=!on;$('all').hidden=on;$('none').hidden=on;$('toBasket').hidden=on;if(on)$('orientBar').hidden=true;else renderOrientBar();
  if(on){$('basketList').innerHTML=b.items.length?b.items.map(e=>`<div class="part basket-item ${S.previewMember==='basket:'+e.id+':1'?'on':''}" data-bid="${e.id}"><div class="t"><div class="n">${esc(e.name)}</div><div class="m">${esc(t('basket.from',{name:e.source_name}))} · ${esc(e.dims.map(v=>fmt(v)).join(' × '))} ${esc(t('unit.mm'))}${e.turned?` · <span class="tip">${esc(t('basket.turned'))}</span>`:''}</div></div><label class="copies" title="${esc(t('basket.copies'))}">×<input type="number" min="1" max="50" step="1" value="${e.copies}" data-copies="${e.id}"></label><button class="small" data-unbasket="${e.id}" title="${esc(t('basket.remove'))}">✕</button></div>`).join('')+`<div class="basket-foot"><button id="basketClear" class="ghost">${esc(t('basket.clear'))}</button></div>`:`<div class="empty">${icon('cube')}<div>${esc(t('basket.empty'))}</div></div>`;
   document.querySelectorAll('[data-copies]').forEach(el=>{el.onclick=e=>e.stopPropagation();el.onchange=()=>send('basket_set',{id:Number(el.dataset.copies),copies:Math.max(1,Math.min(50,Number(el.value)||1))})});
   document.querySelectorAll('[data-unbasket]').forEach(el=>el.onclick=e=>{e.stopPropagation();send('basket_remove',{id:Number(el.dataset.unbasket)})});
@@ -3041,12 +3294,12 @@ function plateChunk(msg){const v=S.plateView;if(!v||v.plate!==msg.plate||msg.par
 function renderPlateNav(){const n=S.plan&&S.plan.plates?S.plan.plates.length:0;$('plateNav').hidden=!n;if(!n)return;const i=Math.min(S.plateShown||0,n-1);$('plateShowText').textContent=t('view.plate_button',{n:i+1,total:n});$('platePrev').hidden=$('plateNext').hidden=n<2}
 function stepPlate(d){const n=S.plan&&S.plan.plates?S.plan.plates.length:0;if(n)showPlate3d(((S.plateShown||0)+d+n)%n)}
 function setView(view){if(S.view===view)return;S.view=view;invalidatePlan();renderBasket()}
-function updateActions(){const n=inBasket()?S.basket.total:selectedStl().length;$('plan').disabled=S.busy||!n;$('planSmart').disabled=S.busy||!n;$('sendPrepare').disabled=S.busy||!(S.plan&&S.plan.exportable);$('nativeArrange').disabled=S.busy||!n;$('toBasket').disabled=S.busy||!selectedStl().length;$('partCount').textContent=inBasket()?String(n):S.parts.length?`${n} / ${S.parts.length}`:'0'}
+function updateActions(){const n=inBasket()?S.basket.total:selectedStl().length;$('sendSelected').disabled=S.busy||!n;$('fullRefresh').disabled=S.busy;$('plan').disabled=S.busy||!n;$('planSmart').disabled=S.busy||!n;$('sendPrepare').disabled=S.busy||!(S.plan&&S.plan.exportable);$('nativeArrange').disabled=S.busy||!n;$('toBasket').disabled=S.busy||!selectedStl().length;$('partCount').textContent=inBasket()?String(n):S.parts.length?`${n} / ${S.parts.length}`:'0'}
 function scheduleNativeTick(){if(S.nativeTick)return;S.nativeTick=setTimeout(()=>{S.nativeTick=null;send('native_arrange_tick')},700)}
 function stopNativeTicks(){if(S.nativeTick)clearTimeout(S.nativeTick);S.nativeTick=null}
 function requestScan(){if(S.busy)return;S.scanning=true;S.lastScan=Date.now();setBusy(true);status(t('st.scanning'));send('scan')}
 function ask(title,body,kind,payload={},yes){S.pending={kind,payload};$('modalTitle').textContent=title;$('modalText').textContent=body;$('modalYes').textContent=yes||t('modal.continue');$('modal').hidden=false;$('modalYes').focus()}
-function finishAsk(yes){const p=S.pending;S.pending=null;$('modal').hidden=true;if(p&&yes&&p.kind==='delete')send('delete_source',{path:p.payload.path})}
+function finishAsk(yes){const p=S.pending;S.pending=null;$('modal').hidden=true;if(p&&yes&&p.kind==='delete')send('delete_source',{path:p.payload.path});if(p?.kind==='category_delete'){if(yes)send('category',{action:'delete',id:p.payload.id});$('categoryDialog').hidden=false}}
 function openDrawer(open){$('drawer').classList.toggle('open',open);$('scrim').classList.toggle('open',open)}
 
 /* settings */
@@ -3056,18 +3309,18 @@ const THEME_MODES={parchment:'light',terracotta:'light',sage:'light',blueprint:'
 function applyTheme(name){const h=document.documentElement,mode=THEME_MODES[name];if(mode){h.dataset.ppTheme=name;h.dataset.ppMode=mode}else{delete h.dataset.ppTheme;delete h.dataset.ppMode}
  if(S.mesh)renderMesh();if(S.plan)renderPlan(S.plan)}
 function isDarkUi(){const h=document.documentElement;return h.dataset.ppMode?h.dataset.ppMode==='dark':h.dataset.orcaTheme==='dark'}
-function applyConfig(c){S.config=c||{};$('librarySort').value=S.config.library_sort||'newest';$('orcaOrient').checked=!!S.config.orca_orient;$('checkOnOpen').checked=S.config.check_on_open!==false;$('recursive').checked=S.config.recursive!==false;$('gpuPreview').checked=S.config.gpu_preview!==false;const types=S.config.model_types||['stl','step','3mf'];for(const [k,id] of [['stl','modelStl'],['step','modelStep'],['3mf','model3mf']]){$(id).checked=types.includes(k);$(id).parentElement.classList.toggle('on',types.includes(k))}if(S.config.margin_mm!=null)$('margin').value=S.config.margin_mm;$('language').value=S.config.language||'auto';$('theme').value=THEME_MODES[S.config.theme]?S.config.theme:'orca';applyTheme($('theme').value);setMode(S.config.arrange_mode||'own',false);renderFolders()}
+function applyConfig(c){S.config=c||{};$('librarySort').value=S.config.library_sort||'newest';$('libraryView').value=S.config.library_view||'cards';$('orcaOrient').checked=!!S.config.orca_orient;$('checkOnOpen').checked=S.config.check_on_open!==false;$('recursive').checked=S.config.recursive!==false;$('gpuPreview').checked=S.config.gpu_preview!==false;const types=S.config.model_types||['stl','step','3mf','obj','amf','ply'];for(const [k,id] of [['stl','modelStl'],['step','modelStep'],['3mf','model3mf'],['obj','modelObj'],['amf','modelAmf'],['ply','modelPly']]){$(id).checked=types.includes(k);$(id).parentElement.classList.toggle('on',types.includes(k))}if(S.config.margin_mm!=null)$('margin').value=S.config.margin_mm;$('language').value=S.config.language||'auto';$('theme').value=THEME_MODES[S.config.theme]?S.config.theme:'orca';applyTheme($('theme').value);setMode(S.config.arrange_mode||'own',false);renderFolders()}
 function when(sec){const d=new Date(sec*1000),hm=d.toLocaleTimeString(locale(),{hour:'2-digit',minute:'2-digit'});return d.toDateString()===new Date().toDateString()?hm:d.toLocaleDateString(locale(),{day:'numeric',month:'short'})+' '+hm}
 function folderMeta(f){if(!f||f.checked==null)return esc(t('folders.never'));if(f.missing)return `<span class="warn">${esc(t('folders.missing'))}</span>`;if(f.unreadable)return `<span class="warn">${esc(t('folders.unreadable'))}</span>`;const out=[esc(t('folders.stats',{sources:plural('folders.sources',f.sources||0),time:when(f.checked)}))];if(f.new)out.push(`<b>${esc(t('folders.new',{n:f.new}))}</b>`);if(f.other)out.push(esc(t('folders.other',{n:f.other})));if(f.empty)out.push(esc(t('folders.empty',{n:f.empty})));if(f.skipped)out.push(`<span class="warn">${esc(t('folders.skipped',{n:f.skipped}))}</span>`);if(f.truncated)out.push(`<span class="warn">${esc(t('folders.truncated',{n:f.truncated}))}</span>`);return out.join(' · ')}
 function renderFolders(){const folders=S.config.folders||[],info=p=>S.folders.find(f=>f.path===p&&f.origin==='watched'),added=S.folders.find(f=>f.origin==='added');let html=folders.length?folders.map(p=>`<div class="folder">${icon('folder')}<div class="p">${esc(p)}<div class="fm">${folderMeta(info(p))}</div></div><button class="icon ghost" title="${esc(t('folders.remove'))}" data-remove="${esc(p)}">${icon('x')}</button></div>`).join(''):`<div class="muted">${esc(t('folders.none'))}</div>`;if(added)html+=`<div class="folder added">${icon('plus')}<div class="p">${esc(t('folders.added'))}<div class="fm">${folderMeta(added)} · ${esc(t('folders.added_note'))}</div></div></div>`;$('folderList').innerHTML=html;document.querySelectorAll('[data-remove]').forEach(b=>b.onclick=()=>{if(S.busy)return;S.scanning=true;setBusy(true);send('remove_folder',{path:b.dataset.remove})})}
-function saveUiSettings(){S.config.library_sort=$('librarySort').value;S.config.orca_orient=$('orcaOrient').checked;S.config.check_on_open=$('checkOnOpen').checked;S.config.recursive=$('recursive').checked;S.config.gpu_preview=$('gpuPreview').checked;S.config.model_types=['stl','step','3mf'].filter(k=>$(k==='stl'?'modelStl':k==='step'?'modelStep':'model3mf').checked);S.config.margin_mm=Math.max(0,Math.min(20,Number($('margin').value)||0));S.config.arrange_mode=S.mode;S.config.language=$('language').value;S.config.theme=$('theme').value;send('save_settings',{config:S.config})}
+function saveUiSettings(){S.config.library_view=$('libraryView').value;S.config.library_sort=$('librarySort').value;S.config.orca_orient=$('orcaOrient').checked;S.config.check_on_open=$('checkOnOpen').checked;S.config.recursive=$('recursive').checked;S.config.gpu_preview=$('gpuPreview').checked;S.config.model_types=['stl','step','3mf','obj','amf','ply'].filter(k=>$(k==='stl'?'modelStl':k==='step'?'modelStep':k==='3mf'?'model3mf':k==='obj'?'modelObj':k==='amf'?'modelAmf':'modelPly').checked);S.config.margin_mm=Math.max(0,Math.min(20,Number($('margin').value)||0));S.config.arrange_mode=S.mode;S.config.language=$('language').value;S.config.theme=$('theme').value;send('save_settings',{config:S.config})}
 
 /* printer */
 function setProfile(p){S.profile=p||null;if(!p||p.error){$('printer').innerHTML=`<span class="pill warn">${esc(t('printer.unreadable'))}</span><span class="name muted">${esc(p&&p.error||'')}</span>`;return}const s=p.size||{};$('printer').innerHTML=`<span class="name" title="${esc(p.name)}">${esc(p.name||'—')}</span><span class="spec"><span class="pill accent">${fmt(s.x)} × ${fmt(s.y)} ${esc(t('unit.mm'))}</span><span class="pill">Z ${fmt(p.height)}</span>${p.exclusions?`<span class="pill warn" title="${esc(t('printer.zones_tip'))}">${esc(t('printer.zones'))}</span>`:''}</span>`;if(S.mesh)renderMesh()}
 
 /* library */
 function kindClass(kind,added){return added?'k-added':kind==='zip'?'k-zip':'k-folder'}
-function sourceRow(a){const badges=a.type_counts?Object.entries(a.type_counts).map(([k,v])=>`<span class="pill">${esc(k)} ${v}</span>`).join(''):`<span class="pill">${esc(t('src.unopened'))}</span>`;return `<div class="source ${S.selected===a.path?'on':''} ${a.likely===false?'other':''}" data-path="${esc(a.path)}" data-kind="${esc(a.kind)}"><div class="glyph ${kindClass(a.kind,a.added)}">${icon(a.kind==='zip'?'zip':'models')}</div><div class="t"><div class="n">${esc(a.name)}</div><div class="m">${a.new?`<span class="pill accent">${esc(t('src.new'))}</span>`:''}${a.added?`<span class="pill">${esc(t('src.added'))}</span>`:''}${badges}<span class="pill">${esc(a.size)}</span>${a.warning?`<span class="pill warn">${esc(a.warning)}</span>`:''}</div></div><button class="icon ghost favorite" data-favorite="${esc(a.path)}" aria-pressed="${!!a.favorite}" aria-label="${esc(t(a.favorite?'src.favorite_remove':'src.favorite_add'))}" title="${esc(t(a.favorite?'src.favorite_remove':'src.favorite_add'))}">${icon('star')}</button></div>`}
+function sourceRow(a){const badges=a.type_counts?Object.entries(a.type_counts).map(([k,v])=>`<span class="pill">${esc(k)} ${v}</span>`).join(''):`<span class="pill">${esc(t('src.unopened'))}</span>`;return `<div class="source ${S.selected===a.path?'on':''} ${a.likely===false?'other':''}" data-path="${esc(a.path)}" data-kind="${esc(a.kind)}">${thumbMarkup('source:'+a.path+':'+a.fingerprint,{type:'thumbnail_source',path:a.path},a.thumbnail_allowed)}<div class="t"><div class="n">${esc(a.name)}</div><div class="source-tags">${esc(categoryNames(a).join(' · '))}</div><div class="m">${a.new?`<span class="pill accent">${esc(t('src.new'))}</span>`:''}${a.added?`<span class="pill">${esc(t('src.added'))}</span>`:''}${badges}<span class="pill">${esc(a.size)}</span>${a.warning?`<span class="pill warn">${esc(a.warning)}</span>`:''}</div></div><div class="source-actions"><button class="icon ghost" data-category="${esc(a.path)}" title="${esc(t('cat.assign'))}">${icon('folder')}</button><button class="icon ghost" data-reveal="${esc(a.path)}" title="${esc(t('lib.reveal'))}">${icon('target')}</button><button class="icon ghost favorite" data-favorite="${esc(a.path)}" aria-pressed="${!!a.favorite}" aria-label="${esc(t(a.favorite?'src.favorite_remove':'src.favorite_add'))}" title="${esc(t(a.favorite?'src.favorite_remove':'src.favorite_add'))}">${icon('star')}</button></div></div>`}
 // The folder switch: every watched folder and PlatePilot's own folder of added files, when there are two or more.
 function renderRoots(){const roots=(S.folders||[]).filter(f=>f.path),sel=$('rootFilter');if(S.root&&!roots.some(f=>f.path===S.root))S.root='';
  $('rootBar').hidden=roots.length<2;if(roots.length<2)return;const n=p=>S.archives.filter(x=>x.root===p&&x.likely!==false).length,base=p=>p.replace(/[\\/]+$/,'').split(/[\\/]/).pop()||p;
@@ -3076,7 +3329,7 @@ function renderRoots(){const roots=(S.folders||[]).filter(f=>f.path),sel=$('root
 function sortedSources(sources,order,lang){const compare=new Intl.Collator(lang,{numeric:true,sensitivity:'base'}).compare;
  const newest=(a,b)=>(Number(b.time)||0)-(Number(a.time)||0),names=(a,b)=>compare(a.name||'',b.name||'');
  return sources.slice().sort((a,b)=>(order==='name'?names(a,b):order==='recent'?(Number(b.last_opened)||0)-(Number(a.last_opened)||0):0)||newest(a,b)||names(a,b)||compare(a.path||'',b.path||''))}
-function renderArchives(){const q=$('filter').value.trim().toLowerCase();renderRoots();const match=x=>(!S.favoritesOnly||x.favorite)&&(!S.root||x.root===S.root)&&(S.kind==='all'||(S.kind==='new'?x.new:S.kind==='added'?x.added:x.kind===S.kind||(S.kind==='folder'&&x.kind==='file')));const found=sortedSources(S.archives.filter(x=>x.name.toLowerCase().includes(q)&&match(x)),S.config.library_sort,locale());
+function renderArchives(){const q=$('filter').value.trim().toLowerCase();renderRoots();renderCategories();renderTree();$('archives').classList.toggle('cards',S.config.library_view==='cards');const match=x=>scopeMatches(x)&&(!S.category||(S.category==='none'?!(x.categories||[]).length:(x.categories||[]).includes(S.category)))&&(!S.favoritesOnly||x.favorite)&&(!S.root||x.root===S.root)&&(S.kind==='all'||(S.kind==='new'?x.new:S.kind==='added'?x.added:x.kind===S.kind||(S.kind==='folder'&&x.kind==='file')));const found=sortedSources(S.archives.filter(x=>(x.name+' '+x.path).toLowerCase().includes(q)&&match(x)),S.config.library_sort,locale());
  /* a search looks through everything; otherwise archives whose names don't look like models wait in a collapsed group */
  const main=q||S.favoritesOnly?found:found.filter(x=>x.likely!==false),rest=q||S.favoritesOnly?[]:found.filter(x=>x.likely===false);const fresh=S.archives.filter(x=>x.new).length;
  $('favoritesChip').classList.toggle('on',S.favoritesOnly);$('favoritesChip').setAttribute('aria-pressed',String(S.favoritesOnly));
@@ -3087,14 +3340,14 @@ function renderArchives(){const q=$('filter').value.trim().toLowerCase();renderR
  if(!main.length&&!rest.length)html=`<div class="empty">${icon('folder')}<div>${esc(S.favoritesOnly?t('lib.no_favorites'):S.kind==='new'&&S.archives.length?t('lib.no_new'):S.archives.length?t('lib.nothing_found'):(S.config.folders||[]).length&&!S.lastScan?t('lib.press_refresh'):t('lib.add_folder'))}</div></div>`;
  $('archives').innerHTML=html;if($('toggleOther'))$('toggleOther').onclick=()=>{S.showOther=!S.showOther;renderArchives()};
  document.querySelectorAll('[data-favorite]').forEach(b=>b.onclick=e=>{e.stopPropagation();if(S.busy)return;const a=S.archives.find(x=>x.path===b.dataset.favorite);if(a){send('set_favorite',{path:a.path,favorite:!a.favorite})}});
- document.querySelectorAll('.source').forEach(el=>el.onclick=()=>{if(S.busy)return;setBusy(true);status(t('st.opening'));send('open_model',{path:el.dataset.path,kind:el.dataset.kind})})}
+ document.querySelectorAll('.source').forEach(el=>el.onclick=()=>{if(S.busy)return;setBusy(true);status(t('st.opening'));send('open_model',{path:el.dataset.path,kind:el.dataset.kind})});bindLibraryActions()}
 function clearSource(note){S.selected=null;S.parts=[];S.plan=null;S.mesh=null;S.previewIndex=-1;renderSourceHead();renderParts(note);renderPlan(null);drawEmptyView()}
 function renderSourceHead(){if(!S.selected){$('sourceHead').innerHTML=`<div class="glyph">${icon('cube')}</div><div class="grow"><h2>${esc(t('src.choose'))}</h2><div class="sub">${esc(t('src.choose_note'))}</div></div>`;return}const stl=S.parts.filter(p=>p.filetype==='stl').length;const action=S.selectedAdded?`<button id="deleteSelected" class="ghost" title="${esc(t('src.delete_tip'))}">${icon('x')}${esc(t('src.delete'))}</button>`:`<button id="hideSelected" class="ghost" title="${esc(t('src.hide_tip'))}">${icon('eye-off')}${esc(t('src.hide'))}</button>`;$('sourceHead').innerHTML=`<div class="glyph ${kindClass(S.selectedKind,S.selectedAdded)}">${icon(S.selectedKind==='zip'?'zip':'models')}</div><div class="grow"><h2>${esc(S.selectedName)}</h2><div class="sub">${esc(t('src.summary',{n:S.parts.length,stl,path:S.selected}))}</div></div>${action}`;if(S.selectedAdded)$('deleteSelected').onclick=()=>ask(t('delete.title'),t('delete.body',{name:S.selectedName}),'delete',{path:S.selected},t('src.delete'));else $('hideSelected').onclick=()=>send('hide_source',{path:S.selected})}
-function partMeta(p){if(Array.isArray(p.dims)&&p.dims.length===3&&p.filetype==='stl')return esc(t('parts.meta',{dims:p.dims.map(v=>fmt(v)).join(' × '),facets:Number(p.facets||0).toLocaleString(locale())}));return esc(t('parts.catalog_only',{type:(p.filetype||'model').toUpperCase()}))}
-function renderParts(note){if(!S.parts.length){$('parts').innerHTML=`<div class="empty">${icon('cube')}<div>${esc(note||(S.selected?t('parts.no_files'):t('parts.placeholder')))}</div></div>`;updateActions();return}$('parts').innerHTML=S.parts.map((p,i)=>{const usable=meshPart(p);return `<div class="part ${usable?'':p.open_in_orca?'ext':'off'} ${S.previewIndex===i?'on':''}" data-index="${i}"><input class="check" type="checkbox" data-check="${i}" ${p.included?'checked':''} ${usable?'':'disabled'}><div class="t"><div class="n">${esc(p.name)}</div><div class="m">${partMeta(p)}${p.warning?` · <span class="warn">${esc(p.warning)}</span>`:''}${p.turned!=null?` · <span class="tip">${esc(t('orient.turned',{pct:p.turned}))}</span>`:p.advice?` · <span class="tip">${esc(t('orient.advice',{pct:p.advice.pct}))}</span>`:''}</div></div>${p.advice&&usable?`<button class="small" data-turn="${i}" data-on="${p.turned==null?1:0}">${esc(t(p.turned==null?'btn.turn':'btn.unturn'))}</button>`:''}${p.open_in_orca?`<button class="small" data-orca="${i}">${esc(t('btn.open_in_orca'))}</button>`:''}</div>`}).join('');
+function partMeta(p){if(Array.isArray(p.dims)&&p.dims.length===3&&['stl','3mf','obj','ply'].includes(p.filetype))return esc(t('parts.meta',{dims:p.dims.map(v=>fmt(v)).join(' × '),facets:Number(p.facets||0).toLocaleString(locale())}));return esc(t('parts.catalog_only',{type:(p.filetype||'model').toUpperCase()}))}
+function renderParts(note){if(!S.parts.length){$('parts').innerHTML=`<div class="empty">${icon('cube')}<div>${esc(note||(S.selected?t('parts.no_files'):t('parts.placeholder')))}</div></div>`;updateActions();return}$('parts').innerHTML=S.parts.map((p,i)=>{if(!p.name.toLowerCase().includes($('partFilter').value.trim().toLowerCase()))return '';const usable=meshPart(p);return `<div class="part ${usable?'':p.open_in_orca?'ext':'off'} ${S.previewIndex===i?'on':''}" data-index="${i}">${usable?thumbMarkup('part:'+S.selected+':'+S.partsToken+':'+i,{type:'thumbnail_part',source:S.selected,index:i,token:S.partsToken},true):''}<input class="check" type="checkbox" data-check="${i}" ${p.included?'checked':''} ${usable?'':'disabled'}><div class="t"><div class="n">${esc(p.name)}</div><div class="m">${partMeta(p)}${p.warning?` · <span class="warn">${esc(p.warning)}</span>`:''}${p.turned!=null?` · <span class="tip">${esc(t('orient.turned',{pct:p.turned}))}</span>`:p.advice?` · <span class="tip">${esc(t('orient.advice',{pct:p.advice.pct}))}</span>`:''}</div></div>${p.advice&&usable?`<button class="small" data-turn="${i}" data-on="${p.turned==null?1:0}">${esc(t(p.turned==null?'btn.turn':'btn.unturn'))}</button>`:''}${p.open_in_orca?`<button class="small" data-orca="${i}">${esc(t('btn.open_in_orca'))}</button>`:''}</div>`}).join('');
  document.querySelectorAll('[data-orca]').forEach(el=>el.onclick=e=>{e.stopPropagation();if(!S.busy)send('open_in_orca',{index:Number(el.dataset.orca)})});
  document.querySelectorAll('[data-turn]').forEach(el=>el.onclick=e=>{e.stopPropagation();if(!S.busy)send('turn_part',{index:Number(el.dataset.turn),on:el.dataset.on==='1'})});
- renderOrientBar();document.querySelectorAll('[data-check]').forEach(el=>{el.onclick=e=>e.stopPropagation();el.onchange=()=>{S.parts[Number(el.dataset.check)].included=el.checked;invalidatePlan();updateActions()}});document.querySelectorAll('.part:not(.off):not(.ext)').forEach(el=>el.onclick=()=>{S.previewIndex=Number(el.dataset.index);S.previewMember=null;S.plateView=null;document.querySelectorAll('.part').forEach(x=>x.classList.toggle('on',x===el));send('preview_part',{index:S.previewIndex,max_facets:previewBudget()})});updateActions()}
+ renderOrientBar();document.querySelectorAll('[data-check]').forEach(el=>{el.onclick=e=>e.stopPropagation();el.onchange=()=>{S.parts[Number(el.dataset.check)].included=el.checked;invalidatePlan();updateActions()}});document.querySelectorAll('.part:not(.off):not(.ext)').forEach(el=>el.onclick=()=>{S.previewIndex=Number(el.dataset.index);S.previewMember=null;S.plateView=null;document.querySelectorAll('.part').forEach(x=>x.classList.toggle('on',x===el));send('preview_part',{index:S.previewIndex,max_facets:previewBudget()})});updateActions();observeThumbs()}
 function invalidatePlan(){if(S.plan){S.plan=null;renderPlan(null)}}
 // The orientation check runs part by part after a source opens; its advice shows in the rows.
 function renderOrientBar(){const n=S.parts.filter(p=>p.advice&&p.turned==null).length,checking=S.orient&&S.orient.done<S.orient.total;
@@ -3190,11 +3443,11 @@ $('favoritesChip').onclick=()=>{S.favoritesOnly=!S.favoritesOnly;renderArchives(
 $('librarySort').onchange=()=>{saveUiSettings();renderArchives()};
 for(const id of ['checkOnOpen','recursive'])$(id).onchange=saveUiSettings;
 $('gpuPreview').onchange=()=>{saveUiSettings();glClear();if(S.mesh&&S.previewIndex>=0)send('preview_part',{index:S.previewIndex,max_facets:previewBudget()});else renderMesh()};
-for(const id of ['modelStl','modelStep','model3mf'])$(id).onchange=()=>{$(id).parentElement.classList.toggle('on',$(id).checked);saveUiSettings()};
+for(const id of ['modelStl','modelStep','model3mf','modelObj','modelAmf','modelPly'])$(id).onchange=()=>{$(id).parentElement.classList.toggle('on',$(id).checked);saveUiSettings()};
 $('language').onchange=()=>{saveUiSettings();send('init')};
 $('theme').onchange=()=>{applyTheme($('theme').value);saveUiSettings()};
 $('margin').onchange=()=>{invalidatePlan();saveUiSettings()};
-$('all').onclick=()=>{S.parts.forEach(p=>{if(p.filetype==='stl'&&p.member&&!p.blocked)p.included=true});invalidatePlan();renderParts()};$('none').onclick=()=>{S.parts.forEach(p=>p.included=false);invalidatePlan();renderParts()};
+$('all').onclick=()=>{S.parts.forEach(p=>{if(meshPart(p)&&p.name.toLowerCase().includes($('partFilter').value.trim().toLowerCase()))p.included=true});invalidatePlan();renderParts()};$('none').onclick=()=>{S.parts.forEach(p=>{if(p.name.toLowerCase().includes($('partFilter').value.trim().toLowerCase()))p.included=false});invalidatePlan();renderParts()};
 document.querySelectorAll('#modeSeg button').forEach(b=>b.onclick=()=>setMode(b.dataset.mode));
 // Empty or 0 is "auto": as few plates as the parts fit on.
 function wantedPlates(){const v=Math.round(Number($('plateCount').value));return v>0?Math.min(50,v):0}
@@ -3241,6 +3494,37 @@ async function importFiles(list){const items=list.filter(x=>IMPORT_RE.test(x.rel
   S.importing=false;send('import_finish')}
  catch(err){S.importing=false;S.importWait=null;send('import_cancel');setBusy(false);status(String(err&&err.message||err)+extra,'error')}}
 
+// Virtual categories and physical folders are independent filters.
+function categoryNames(a){return (a.categories||[]).map(id=>S.categories.find(c=>c.id===id)?.name).filter(Boolean)}
+function renderCategories(){const select=$('categoryFilter');select.setAttribute('aria-label',t('cat.manage'));if(S.category&&!S.categories.some(c=>c.id===S.category)&&S.category!=='none')S.category='';select.innerHTML=`<option value="">${esc(t('cat.all'))}</option><option value="none">${esc(t('cat.none'))}</option>`+S.categories.map(c=>`<option value="${esc(c.id)}">${esc(c.name)} (${c.count||0})</option>`).join('');select.value=S.category||'';if(!$('categoryDialog').hidden)renderCategoryDialog()}
+function openCategories(path=null){S.editCategoryPath=path;S.categoryDraft=new Set(S.archives.find(a=>a.path===path)?.categories||[]);$('categoryDialog').hidden=false;$('categoryName').value='';renderCategoryDialog();$('categoryName').focus()}
+function renderCategoryDialog(){$('categoryTarget').textContent=S.editCategoryPath||'';$('saveCategories').hidden=!S.editCategoryPath;$('categoryRows').innerHTML=S.categories.length?S.categories.map(c=>`<div class="category-row">${S.editCategoryPath?`<input type="checkbox" data-assign="${esc(c.id)}" aria-label="${esc(c.name)}"${S.categoryDraft.has(c.id)?' checked':''}>`:''}<input data-catname="${esc(c.id)}" maxlength="60" aria-label="${esc(t('cat.name'))}" value="${esc(c.name)}"><button class="small" data-rename="${esc(c.id)}">${esc(t('cat.rename'))}</button><button class="small ghost" data-delcat="${esc(c.id)}">${esc(t('cat.delete'))}</button></div>`).join(''):`<p class="muted">${esc(t('cat.empty'))}</p>`;
+ document.querySelectorAll('[data-assign]').forEach(e=>e.onchange=()=>e.checked?S.categoryDraft.add(e.dataset.assign):S.categoryDraft.delete(e.dataset.assign));
+ document.querySelectorAll('[data-rename]').forEach(b=>b.onclick=()=>{const input=Array.from(document.querySelectorAll('[data-catname]')).find(e=>e.dataset.catname===b.dataset.rename);send('category',{action:'rename',id:b.dataset.rename,name:input.value})});
+ document.querySelectorAll('[data-delcat]').forEach(b=>b.onclick=()=>{const c=S.categories.find(c=>c.id===b.dataset.delcat);$('categoryDialog').hidden=true;ask(t('cat.delete'),t('cat.delete_body',{name:c.name}),'category_delete',{id:c.id})})}
+function scopeMatches(a){const p=(a.kind==='folder'?a.path:a.path.replace(/[\\/][^\\/]+$/,'')).replaceAll('\\','/').replace(/\/$/,'').toLowerCase(),q=(S.treePath||'').replaceAll('\\','/').replace(/\/$/,'').toLowerCase();return !q||p===q||p.startsWith(q+'/')}
+function renderTree(){const parent=p=>p.replace(/[\\/]+$/,'').replace(/[\\/][^\\/]+$/,''),base=p=>p.replace(/[\\/]+$/,'').split(/[\\/]/).pop()||p,folders=new Map();for(const a of S.archives){let p=a.kind==='folder'?a.path:parent(a.path);for(let n=0;p&&n<20;n++){if(folders.has(p))break;folders.set(p,a.root);if(p===a.root)break;const next=parent(p);if(next===p)break;p=next}}
+ const paths=Array.from(folders.keys()).sort((a,b)=>a.localeCompare(b,locale(),{numeric:true}));let html=`<button class="tree-item${S.treePath?'':' on'}" data-scope="">${esc(t('lib.all_folders'))}</button>`;
+ for(const p of paths){const root=folders.get(p),depth=Math.max(0,p.replaceAll('\\','/').slice((root||'').length).split('/').filter(Boolean).length);html+=`<button class="tree-item${S.treePath===p?' on':''}" style="padding-left:${10+depth*12}px" data-scope="${esc(p)}" title="${esc(p)}">${icon('folder')}${esc(p===root?p:base(p))}</button>`;for(const a of S.archives.filter(a=>a.kind==='zip'&&parent(a.path)===p))html+=`<button class="tree-item" style="padding-left:${22+depth*12}px" data-treezip="${esc(a.path)}">${icon('zip')}${esc(a.name)}</button>`}
+ $('folderTree').innerHTML=html;document.querySelectorAll('[data-scope]').forEach(b=>b.onclick=()=>{S.treePath=b.dataset.scope;renderArchives()});document.querySelectorAll('[data-treezip]').forEach(b=>b.onclick=()=>{if(!S.busy){setBusy(true);send('open_model',{path:b.dataset.treezip,kind:'zip'})}})}
+// Only visible thumbnails enter a serial queue. New folders need an explicit preview click until restart permissions are granted.
+const thumbnails=new Map(),thumbQueue=[];let thumbActive=null,thumbObserver=null;
+function thumbMarkup(key,request,allowed){return `<button class="thumb" data-thumb="${esc(key)}" data-request="${esc(JSON.stringify(request))}" data-auto="${allowed?'1':'0'}" title="${esc(t('thumb.load'))}"><img alt="" hidden><svg class="ic"><use href="#i-cube"/></svg></button>`}
+function thumbSend(){if(thumbActive||!thumbQueue.length)return;if(S.busy){setTimeout(thumbSend,150);return}thumbActive=thumbQueue.shift();send(thumbActive.type,thumbActive)}
+function queueThumb(element,manual=false){const key=element.dataset.thumb;if(thumbnails.has(key)&&!manual)return;if(thumbActive?.key===key||thumbQueue.some(x=>x.key===key))return;const request=JSON.parse(element.dataset.request);thumbQueue.push({...request,key,manual});thumbSend()}
+function applyThumb(element,uri){const img=element.querySelector('img'),svg=element.querySelector('svg');if(uri){img.src=uri;img.hidden=false;svg.style.display='none'}else{img.hidden=true;svg.style.display='';element.title=t('thumb.load')}}
+function observeThumbs(){if(thumbObserver)thumbObserver.disconnect();thumbObserver=new IntersectionObserver(entries=>entries.forEach(e=>{if(e.isIntersecting&&e.target.dataset.auto==='1')queueThumb(e.target)}));document.querySelectorAll('[data-thumb]').forEach(e=>{e.onclick=event=>{event.stopPropagation();queueThumb(e,true)};if(thumbnails.has(e.dataset.thumb))applyThumb(e,thumbnails.get(e.dataset.thumb));else thumbObserver.observe(e)})}
+function receiveThumb(msg){thumbnails.set(msg.key,msg.uri||'');while(thumbnails.size>512)thumbnails.delete(thumbnails.keys().next().value);document.querySelectorAll('[data-thumb]').forEach(e=>{if(e.dataset.thumb===msg.key)applyThumb(e,msg.uri)});if(thumbActive?.key===msg.key){thumbActive=null;thumbSend()}}
+function bindLibraryActions(){document.querySelectorAll('[data-category]').forEach(b=>b.onclick=e=>{e.stopPropagation();openCategories(b.dataset.category)});document.querySelectorAll('[data-reveal]').forEach(b=>b.onclick=e=>{e.stopPropagation();send('reveal_source',{path:b.dataset.reveal})});observeThumbs()}
+$('manageCategories').onclick=()=>openCategories();$('categoryClose').onclick=()=>$('categoryDialog').hidden=true;$('createCategory').onclick=()=>{send('category',{action:'create',name:$('categoryName').value});$('categoryName').value=''};
+$('saveCategories').onclick=()=>{send('category',{action:'assign',path:S.editCategoryPath,categories:Array.from(S.categoryDraft)});$('categoryDialog').hidden=true};
+$('categoryFilter').onchange=()=>{S.category=$('categoryFilter').value;renderArchives()};
+$('libraryView').onchange=()=>{S.config.library_view=$('libraryView').value;saveUiSettings();renderArchives()};
+$('fullRefresh').onclick=()=>{if(!S.busy){S.scanning=true;setBusy(true);send('scan',{full:true})}};
+$('partFilter').oninput=()=>renderParts();
+$('sendSelected').onclick=()=>{if(!S.busy){setBusy(true);send('prepare_selection',{margin:Number($('margin').value)||0,included:selectedStl().map(p=>p.member),basket:inBasket()})}};
+for(const [id,yaw,pitch] of [['viewIso',.62,1.02],['viewTop',0,.001],['viewFront',0,1.55]])$(id).onclick=()=>{if(S.mesh){S.mesh.yaw=yaw;S.mesh.pitch=pitch;renderMesh()}};
+
 orca.onMessage(msg=>{const k=msg.type;
  if(k==='init'){S.strings=msg.strings||{};S.lang=msg.language||'en';S.platform=msg.platform||'windows';applyStrings();const win=S.platform==='windows';$('pickFolder').hidden=!win;$('pasteNote').textContent=t(win?'drawer.paste':'drawer.paste_only');applyConfig(msg.config||{});setProfile(msg.profile);renderSourceHead();renderParts();renderArchives();renderFolders();renderBasket();if(S.plan){const shown=S.mesh&&S.mesh.center?S.plateShown||0:-1;renderPlan(S.plan);
   if(shown>=0&&S.plan.plates[shown]){const keep={yaw:S.mesh.yaw,pitch:S.mesh.pitch,zoom:S.mesh.zoom,center:S.mesh.center,plateToken:S.mesh.plateToken};S.mesh.data.name=t('plan.plate',{n:shown+1});drawMesh(S.mesh.data);Object.assign(S.mesh,keep);renderMesh();
@@ -3249,13 +3533,14 @@ orca.onMessage(msg=>{const k=msg.type;
  else if(S.mesh)drawMesh(S.mesh.data);else drawEmptyView();if(msg.scan_interrupted&&!S.lastScan)status(t('st.scan_interrupted'),'warn');else if(!S.lastScan&&S.config.check_on_open!==false)requestScan();else if(!S.lastScan)status(t((msg.config?.folders||[]).length?'st.press_refresh':'st.choose_folder'))}
  else if(k==='config'){applyConfig(msg.config||{})}
  else if(k==='profile'){setProfile(msg.profile)}
- else if(k==='archives'){S.archives=msg.archives||[];S.folders=msg.folders||[];renderArchives();renderFolders();if(S.scanning){S.scanning=false;if(!S.importing)setBusy(false);const n=S.archives.filter(a=>a.new).length,sources=plural('folders.sources',S.archives.filter(a=>a.likely!==false).length);if(!S.archives.length&&!S.folders.length)status(t('st.choose_folder'));else status(n?t('st.scanned_new',{sources,n}):t('st.scanned',{sources}),'ok')}}
+ else if(k==='thumbnail'){receiveThumb(msg)}
+ else if(k==='archives'){S.categories=msg.categories||[];S.archives=msg.archives||[];S.folders=msg.folders||[];renderArchives();renderFolders();if(S.scanning){S.scanning=false;if(!S.importing)setBusy(false);const n=S.archives.filter(a=>a.new).length,sources=plural('folders.sources',S.archives.filter(a=>a.likely!==false).length);if(!S.archives.length&&!S.folders.length)status(t('st.choose_folder'));else status(n?t('st.scanned_new',{sources,n}):t('st.scanned',{sources}),'ok')}}
  else if(k==='folder_selected'){if(msg.path)$('folder').value=msg.path}
  else if(k==='folder_list'){S.config.folders=msg.folders||[];renderFolders();renderArchives()}
  else if(k==='basket'){const grew=msg.total>(S.basket.total||0);S.basket=msg;if(inBasket())invalidatePlan();renderBasket();if(grew&&!inBasket())status(t('basket.added',{n:msg.total}),'info')}
- else if(k==='archive'){S.view='source';S.previewMember=null;S.selected=msg.path;S.selectedKind=msg.kind;S.selectedName=msg.name;S.selectedAdded=!!msg.added;S.parts=msg.parts||[];S.previewIndex=-1;S.mesh=null;if(!S.importing)setBusy(false);renderSourceHead();renderArchives();renderParts();renderBasket();renderPlan(null);drawEmptyView();status(msg.error||t('st.opened_source',{name:msg.name}),msg.error?'warn':'info');startOrientCheck()}
+ else if(k==='archive'){S.partsToken++;$('partFilter').value='';S.view='source';S.previewMember=null;S.selected=msg.path;S.selectedKind=msg.kind;S.selectedName=msg.name;S.selectedAdded=!!msg.added;S.parts=msg.parts||[];S.previewIndex=-1;S.mesh=null;if(!S.importing)setBusy(false);renderSourceHead();renderArchives();renderParts();renderBasket();renderPlan(null);drawEmptyView();status(msg.error||t('st.opened_source',{name:msg.name}),msg.error?'warn':'info');startOrientCheck()}
  else if(k==='orient_advice'){if(msg.index>=0&&S.parts[msg.index]){S.parts[msg.index].advice=msg.advice||null}S.orient={done:msg.done,total:msg.total};if(msg.next>=0){const token=S.orientToken;setTimeout(()=>{if(token===S.orientToken)send('orient_check',{index:msg.next})},20)}renderParts()}
- else if(k==='parts_turned'){for(const c of msg.parts||[]){const p=S.parts[c.index];if(!p)continue;p.dims=c.dims;p.turned=c.turned?p.advice.pct:null}invalidatePlan();renderParts();if(S.previewIndex>=0&&(msg.parts||[]).some(c=>c.index===S.previewIndex))send('preview_part',{index:S.previewIndex,max_facets:previewBudget()})}
+ else if(k==='parts_turned'){S.partsToken++;for(const c of msg.parts||[]){const p=S.parts[c.index];if(!p)continue;p.dims=c.dims;p.turned=c.turned?p.advice.pct:null}invalidatePlan();renderParts();if(S.previewIndex>=0&&(msg.parts||[]).some(c=>c.index===S.previewIndex))send('preview_part',{index:S.previewIndex,max_facets:previewBudget()})}
  else if(k==='import_next'){if(S.importWait){const w=S.importWait;S.importWait=null;w.res(msg)}}
  else if(k==='preview'){S.plateView=null;drawMesh(msg)}
  else if(k==='plate_part'){plateChunk(msg)}
@@ -3874,7 +4159,250 @@ def _likely_models(row):
     return _guess_archive(row["name"]) == "models"
 
 
-def _scan_folder(folder, recursive=True, split_root=False):
+# Library extensions: metadata-only incremental indexing and bounded thumbnail generation.
+SCAN_SKIP_NAMES = {"windows", "program files", "program files (x86)", "programdata", "appdata",
+                   "$recycle.bin", "system volume information", "recovery", "node_modules", ".git", ".venv"}
+_DECLARED_LIBRARY_ROOTS = []
+
+
+def _cloud_only(path, stat=None):
+    try:
+        stat = stat or os.stat(path, follow_symlinks=False)
+        return bool(getattr(stat, "st_file_attributes", 0) & (0x1000 | 0x40000 | 0x400000))
+    except OSError:
+        return True
+
+
+def _indexed_walk(folder, cache):
+    """Reuse unchanged directory listings, but still stat each model to detect content edits."""
+    pending = [folder]
+    while pending:
+        current = pending.pop()
+        key = _folder_key(current)
+        previous = cache.get(key, {})
+        if not isinstance(previous, dict) or previous.get("denied"):
+            if isinstance(previous, dict) and previous.get("denied"):
+                continue
+            previous = {}
+        try:
+            stat = os.stat(current, follow_symlinks=False)
+            if _cloud_only(current, stat) or getattr(stat, "st_reparse_tag", 0) == 0xA0000003:
+                # Windows mount points and junctions can redirect into a different folder tree.
+                continue
+            stamp = [getattr(stat, "st_mtime_ns", stat.st_mtime), getattr(stat, "st_ino", 0)]
+            if previous.get("stamp") == stamp:
+                dirs, files = list(previous["dirs"]), list(previous["files"])
+            else:
+                dirs, files = [], []
+                with os.scandir(current) as entries:
+                    for entry in entries:
+                        if entry.is_symlink():
+                            continue
+                        if entry.is_dir(follow_symlinks=False):
+                            if entry.name.casefold() not in SCAN_SKIP_NAMES and not entry.name.startswith('.'):
+                                dirs.append(entry.name)
+                        elif entry.name.lower().endswith('.zip') or _model_type_for_name(entry.name):
+                            files.append(entry.name)
+                cache[key] = {"stamp": stamp, "dirs": dirs, "files": files}
+        except PermissionError:
+            cache[key] = {"denied": True}
+            continue
+        except OSError:
+            cache.pop(key, None)
+            continue
+        yield current, dirs, files
+        pending.extend(os.path.join(current, d) for d in reversed(dirs))
+
+
+def _declare_library_permissions():
+    """Read access only to folders the user previously chose, declared at plugin discovery."""
+    global _DECLARED_LIBRARY_ROOTS
+    _DECLARED_LIBRARY_ROOTS = []
+    request = getattr(orca, "request_permissions", None)
+    if not callable(request):
+        return
+    try:
+        with open(os.path.join(orca.host.plugin.storage(), "library.json"), encoding="utf-8") as stream:
+            roots = json.load(stream).get("watch_roots", [])
+        targets = []
+        for root in roots:
+            if not isinstance(root, str) or not os.path.isabs(root):
+                continue
+            root = _clean_folder_input(root)
+            if not _orca_can_read(root):
+                continue
+            targets.extend([root, root.rstrip("\\/") + os.sep + "*"])
+            _DECLARED_LIBRARY_ROOTS.append(root)
+        if targets:
+            request(fs_read=list(dict.fromkeys(targets)))
+    except (OSError, ValueError, AttributeError):
+        _DECLARED_LIBRARY_ROOTS = []
+
+
+def _obj_to_stl(raw):
+    """OBJ geometry, including negative indices and concave planar polygons; materials and vertex colors are not converted."""
+    vertices, triangles = [], []
+    for line in raw.decode("utf-8-sig", errors="replace").splitlines():
+        fields = line.split('#', 1)[0].split()
+        if not fields:
+            continue
+        if fields[0] == 'v':
+            xyz = tuple(float(v) for v in fields[1:4])
+            if len(xyz) != 3 or not all(math.isfinite(v) and abs(v) < 1e8 for v in xyz):
+                raise ValueError(_t("err.stl_vertices"))
+            if len(fields) == 5:
+                weight = float(fields[4])
+                if not math.isfinite(weight) or not weight: raise ValueError(_t('err.stl_vertices'))
+                xyz = tuple(v/weight for v in xyz)
+                if not all(math.isfinite(v) and abs(v) < 1e8 for v in xyz):
+                    raise ValueError(_t('err.stl_vertices'))
+            vertices.append(xyz)
+        elif fields[0] == 'f':
+            ids = [int(f.split('/')[0]) for f in fields[1:]]
+            ids = [i - 1 if i > 0 else len(vertices) + i for i in ids]
+            if not 3 <= len(ids) <= 1000 or any(i < 0 or i >= len(vertices) for i in ids):
+                raise ValueError(_t("err.stl_vertices"))
+            if len(ids)>3 and ids[0]==ids[-1]: ids.pop()
+            polygon = [vertices[i] for i in ids]
+            # Newell's normal selects a stable projection for ear clipping.
+            normal = [sum((a[(k+1)%3]-b[(k+1)%3])*(a[(k+2)%3]+b[(k+2)%3])
+                          for a,b in zip(polygon, polygon[1:]+polygon[:1])) for k in range(3)]
+            drop = max(range(3), key=lambda k: abs(normal[k]))
+            axes = [k for k in range(3) if k != drop]
+            points = [(p[axes[0]], p[axes[1]]) for p in polygon]
+            cross = lambda a,b,c: (b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])
+            area = sum(a[0]*b[1]-b[0]*a[1] for a,b in zip(points, points[1:]+points[:1]))
+            direction = 1 if area >= 0 else -1
+            left = list(range(len(points)))
+            while len(left) > 3:
+                for j, b in enumerate(left):
+                    a,c = left[j-1],left[(j+1)%len(left)]
+                    if direction*cross(points[a],points[b],points[c]) <= 1e-10:
+                        continue
+                    inside = any(all(direction*cross(points[x],points[y],points[q]) >= -1e-10
+                                     for x,y in ((a,b),(b,c),(c,a))) for q in left if q not in (a,b,c))
+                    if not inside:
+                        triangles.append(tuple(v for k in (a,b,c) for v in polygon[k])); left.pop(j); break
+                else:
+                    raise ValueError(_t("err.stl_vertices"))
+            triangles.append(tuple(v for k in left for v in polygon[k]))
+            if len(triangles) > 2_000_000:
+                raise ValueError(_t("err.stl_vertices"))
+    if not triangles:
+        raise ValueError(_t("err.stl_vertices"))
+    return b'PlatePilot OBJ geometry'.ljust(80,b'\0') + struct.pack('<I',len(triangles)) + b''.join(
+        struct.pack('<12fH',0,0,0,*t,0) for t in triangles)
+
+
+def _ply_to_stl(raw):
+    """PLY vertex/face geometry, ASCII and binary; extra scalar properties are ignored."""
+    end = re.search(rb'(?:^|\n)end_header[ \t]*\r?\n', raw[:65536])
+    if not raw.startswith(b'ply') or end is None:
+        raise ValueError(_t('err.stl_vertices'))
+    header = raw[:end.end()].decode('ascii',errors='strict').splitlines()
+    fmt, elements, element = None, [], None
+    types = {'char':'b','int8':'b','uchar':'B','uint8':'B','short':'h','int16':'h','ushort':'H','uint16':'H',
+             'int':'i','int32':'i','uint':'I','uint32':'I','float':'f','float32':'f','double':'d','float64':'d'}
+    for line in header:
+        fields=line.split()
+        if not fields:continue
+        if fields[0]=='format':fmt=fields[1]
+        elif fields[0]=='element':
+            count=int(fields[2])
+            if not 0<=count<=2_000_000:raise ValueError(_t('err.stl_vertices'))
+            element=(fields[1],count,[]);elements.append(element)
+        elif fields[0]=='property' and element:
+            if fields[1]=='list':element[2].append((fields[4],fields[2],fields[3]))
+            else:element[2].append((fields[2],fields[1],None))
+    if fmt not in ('ascii','binary_little_endian','binary_big_endian'):
+        raise ValueError(_t('err.stl_vertices'))
+    offset=end.end()
+    tokens=(v for line in raw[offset:].decode('ascii').splitlines() for v in line.split()) if fmt=='ascii' else None
+    endian='<' if fmt=='binary_little_endian' else '>'
+    def scalar(typ):
+        nonlocal offset
+        code=types.get(typ)
+        if code is None:raise ValueError(_t('err.stl_vertices'))
+        if tokens is not None:
+            return float(next(tokens)) if code in ('f','d') else int(next(tokens))
+        value=struct.unpack_from(endian+code,raw,offset)[0];offset+=struct.calcsize(code)
+        return value
+    vertices, faces = [], []
+    try:
+        for name,count,props in elements:
+            for _ in range(count):
+                values={}
+                for prop,typ,item_type in props:
+                    value=scalar(typ)
+                    if item_type:
+                        if not isinstance(value,int) or not 0<=value<=1000:raise ValueError(_t('err.stl_vertices'))
+                        value=[int(scalar(item_type)) for _ in range(value)]
+                    values[prop]=value
+                if name=='vertex':vertices.append(tuple(values[k] for k in ('x','y','z')))
+                elif name=='face':faces.append(values.get('vertex_indices',values.get('vertex_index',[])))
+        # Share the OBJ triangulator for concave polygon faces instead of assuming a fan is valid.
+        text=io.StringIO()
+        for xyz in vertices:text.write('v '+' '.join(str(v) for v in xyz)+'\n')
+        for face in faces:
+            if len(face)<3 or any(i<0 or i>=len(vertices) for i in face):raise ValueError(_t('err.stl_vertices'))
+            text.write('f '+' '.join(str(i+1) for i in face)+'\n')
+        return _obj_to_stl(text.getvalue().encode('ascii'))
+    except (StopIteration,KeyError,struct.error,UnicodeError) as exc:
+        raise ValueError(_t('err.stl_vertices')) from exc
+
+
+def _thumbnail_svg(raw):
+    """Small meshes whole, large meshes sampled; thumbnail geometry never reaches export."""
+    triangles, _ = _sample_triangles(raw, 700)
+    faces = []
+    for t in triangles:
+        points = [t[i:i+3] for i in (0,3,6)]
+        if not all(math.isfinite(v) for p in points for v in p):
+            continue
+        projected = [(.866*(x-y), .5*(x+y)-z, x+y+z) for x,y,z in points]
+        faces.append((sum(p[2] for p in projected), projected))
+    if not faces:
+        return ''
+    lo = [min(p[k] for _,face in faces for p in face) for k in range(2)]
+    hi = [max(p[k] for _,face in faces for p in face) for k in range(2)]
+    scale = min(140/max(hi[0]-lo[0],.001),100/max(hi[1]-lo[1],.001))
+    polygons=[]
+    for _,face in sorted(faces):
+        coords=' '.join(f'{80+(p[0]-(lo[0]+hi[0])/2)*scale:.2f},{60+(p[1]-(lo[1]+hi[1])/2)*scale:.2f}' for p in face)
+        a,b,c=face
+        shade=135 if (b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])>0 else 175
+        polygons.append(f'<polygon points="{coords}" fill="rgb(45,{shade},{shade-8})" stroke="rgb(40,{shade-12},{shade-20})" stroke-width=".35"/>')
+    svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120">'+''.join(polygons)+'</svg>'
+    return 'data:image/svg+xml;base64,'+base64.b64encode(svg.encode('utf-8')).decode('ascii')
+
+
+def _embedded_thumbnail(raw):
+    """Only bounded PNG/JPEG entries; no SVG from an untrusted archive."""
+    try:
+        with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+            entries=sorted(archive.infolist(),key=lambda i:(not any(s in i.filename.lower() for s in ('thumbnail','plate_1','preview')),i.filename))
+            for entry in entries:
+                if entry.filename.lower().endswith(('.png','.jpg','.jpeg')) and entry.file_size <= 2*1024*1024:
+                    image=archive.read(entry)
+                    mime='image/png' if image.startswith(b'\x89PNG\r\n\x1a\n') else 'image/jpeg' if image.startswith(b'\xff\xd8\xff') else None
+                    if mime:
+                        return 'data:'+mime+';base64,'+base64.b64encode(image).decode('ascii')
+    except (OSError, ValueError, zipfile.BadZipFile, RuntimeError):
+        pass
+    return ''
+
+
+def _reveal_source(path):
+    if os.name == 'nt':
+        command = ['explorer.exe', path] if os.path.isdir(path) else ['explorer.exe', '/select,', path]
+    elif sys.platform == 'darwin':
+        command = ['open', '-R', path]
+    else:
+        command = ['xdg-open', path if os.path.isdir(path) else os.path.dirname(path)]
+    subprocess.Popen(command)
+
+
+def _scan_folder(folder, recursive=True, split_root=False, cache=None):
     """Rows for the ZIP archives and model folders under folder, found by their names only.
 
     Nothing is opened here. Orca asks before a plugin reads a file, so a scan that opened every
@@ -3888,17 +4416,20 @@ def _scan_folder(folder, recursive=True, split_root=False):
     rows = []
     directories = 0
     skipped = 0
-    for current, dirs, files in os.walk(folder, followlinks=False):
+    walk = _indexed_walk(folder, cache) if cache is not None else os.walk(folder, followlinks=False)
+    for current, dirs, files in walk:
         directories += 1
         if directories > MAX_SCAN_DIRECTORIES:
             return rows, True, skipped
         if recursive:
-            visible = [d for d in dirs if not d.startswith(".")]
+            visible = [d for d in dirs if not d.startswith(".") and d.casefold() not in SCAN_SKIP_NAMES and not os.path.islink(os.path.join(current,d)) and not _cloud_only(os.path.join(current,d))]
             readable = [d for d in visible if _orca_can_read(os.path.join(current, d))]
             skipped += len(visible) - len(readable)
             dirs[:] = sorted(readable, key=str.casefold)
         else:
             dirs[:] = []
+        files = [n for n in files if (n.lower().endswith('.zip') or _model_type_for_name(n))
+                 and not os.path.islink(os.path.join(current,n)) and not _cloud_only(os.path.join(current,n))]
         for name in sorted([n for n in files if n.lower().endswith(".zip")], key=str.casefold):
             path = os.path.join(current, name)
             try:
@@ -3940,7 +4471,7 @@ def _scan_folder(folder, recursive=True, split_root=False):
             newest = max(getattr(stat, "st_mtime_ns", int(stat.st_mtime * 1e9)) for stat in stats)
             rows.append({"kind": "folder", "name": os.path.relpath(current, folder) if current != folder else os.path.basename(folder),
                          "path": os.path.realpath(current), "root": folder,
-                         "fingerprint": f"{len(model_files)}:{total}:{newest}", "size": _fmt_size(total),
+                         "fingerprint": hashlib.sha256(json.dumps([(n, st.st_size, getattr(st,"st_mtime_ns",st.st_mtime)) for n,st in zip(model_files,stats)]).encode()).hexdigest(), "size": _fmt_size(total),
                          "count": len(model_files), "type_counts": _type_counts(model_files), "files": model_files,
                          "time": max(_freshness(stat) for stat in stats)})
             if len(rows) >= MAX_ARCHIVES:
@@ -4071,9 +4602,9 @@ def _read_archive(path, root):
             if info.is_dir() or not _model_type_for_name(info.filename):
                 continue
             model_type = _model_type_for_name(info.filename)
-            if model_type == "step":
-                parts.append({"name": os.path.basename(info.filename), "member": info.filename, "filetype": "step",
-                              "dims": [], "facets": 0, "included": False, "open_in_orca": True, "warning": _t("warn.step_open")})
+            if model_type in ("step", "amf"):
+                parts.append({"name": os.path.basename(info.filename), "member": info.filename, "filetype": model_type,
+                              "dims": [], "facets": 0, "included": False, "open_in_orca": True, "warning": _t("warn.native_open")})
                 continue
             if model_type == "3mf":
                 if info.file_size > MAX_STL_BYTES:
@@ -4086,19 +4617,19 @@ def _read_archive(path, root):
                                                       ("zip", path, info.filename, info.file_size, info.CRC), lambda info=info: zf.read(info)))
                 continue
             if info.file_size > MAX_STL_BYTES:
-                parts.append({"name": os.path.basename(info.filename), "filetype": "stl", "blocked": True, "dims": [0, 0, 0], "facets": 0, "included": False, "warning": _t("warn.too_big", mb=MAX_STL_BYTES // (1024 * 1024))})
+                parts.append({"name": os.path.basename(info.filename), "filetype": model_type, "blocked": True, "dims": [0, 0, 0], "facets": 0, "included": False, "warning": _t("warn.too_big", mb=MAX_STL_BYTES // (1024 * 1024))})
                 continue
             total += info.file_size
             if total > MAX_TOTAL_STL_BYTES:
                 raise ValueError(_t("err.total_archive", mb=MAX_TOTAL_STL_BYTES // (1024 * 1024)))
             raw = zf.read(info)
             try:
-                stats = _binary_stl_info(raw)
+                stats = _binary_stl_info(_obj_to_stl(raw) if model_type == "obj" else _ply_to_stl(raw) if model_type == "ply" else raw)
                 dims = stats["dims"]
                 warning = "" if all(v > 0 for v in dims) else _t("warn.empty_model")
-                parts.append({"name": os.path.basename(info.filename), "member": info.filename, "filetype": "stl", "dims": dims, "facets": stats["facets"], "included": True, "warning": warning})
+                parts.append({"name": os.path.basename(info.filename), "member": info.filename, "filetype": model_type, "dims": dims, "facets": stats["facets"], "included": True, "warning": warning})
             except Exception as exc:
-                parts.append({"name": os.path.basename(info.filename), "member": info.filename, "filetype": "stl", "blocked": True, "dims": [0, 0, 0], "facets": 0, "included": False, "warning": _t("warn.stl_error", error=str(exc)[:100])})
+                parts.append({"name": os.path.basename(info.filename), "member": info.filename, "filetype": model_type, "blocked": True, "dims": [0, 0, 0], "facets": 0, "included": False, "warning": _t("warn.stl_error", error=str(exc)[:100])})
     return parts
 
 
@@ -4126,12 +4657,12 @@ def _read_loose_folder(path, root, catalog=()):
     names = set(n for n in os.listdir(path) if _model_type_for_name(n)) | set(catalog)
     for name in sorted(names, key=str.casefold):
         model_type = _model_type_for_name(name)
-        if model_type == "step":
+        if model_type in ("step", "amf"):
             # Not read here: the button hands the file to Orca, which opens STEP itself.
-            parts.append({"name": name, "member": os.path.join(path, name), "filetype": "step", "dims": [], "facets": 0,
-                          "included": False, "open_in_orca": not catalog.get(name), "warning": catalog.get(name) or _t("warn.step_open")})
+            parts.append({"name": name, "member": os.path.join(path, name), "filetype": model_type, "dims": [], "facets": 0,
+                          "included": False, "open_in_orca": not catalog.get(name), "warning": catalog.get(name) or _t("warn.native_open")})
             continue
-        if name in catalog and (model_type in ("stl", "3mf") or catalog[name]):
+        if name in catalog and (model_type in ("stl", "3mf", "obj", "ply") or catalog[name]):
             parts.append({"name": name, "filetype": model_type, "blocked": True, "dims": [0, 0, 0], "facets": 0, "included": False,
                           "warning": catalog[name] or _t("warn.too_big", mb=MAX_STL_BYTES // (1024 * 1024))})
             continue
@@ -4152,7 +4683,7 @@ def _read_loose_folder(path, root, catalog=()):
             continue
         size = os.path.getsize(member)
         if size > MAX_STL_BYTES:
-            parts.append({"name": name, "member": member, "filetype": "stl", "blocked": True, "dims": [0, 0, 0], "facets": 0, "included": False, "warning": _t("warn.too_big", mb=MAX_STL_BYTES // (1024 * 1024))})
+            parts.append({"name": name, "member": member, "filetype": model_type, "blocked": True, "dims": [0, 0, 0], "facets": 0, "included": False, "warning": _t("warn.too_big", mb=MAX_STL_BYTES // (1024 * 1024))})
             continue
         total += size
         if total > MAX_TOTAL_STL_BYTES:
@@ -4160,10 +4691,10 @@ def _read_loose_folder(path, root, catalog=()):
         with open(member, "rb") as stream:
             raw = stream.read()
         try:
-            stats = _binary_stl_info(raw)
-            parts.append({"name": name, "member": member, "filetype": "stl", "dims": stats["dims"], "facets": stats["facets"], "included": True, "warning": ""})
+            stats = _binary_stl_info(_obj_to_stl(raw) if model_type == "obj" else _ply_to_stl(raw) if model_type == "ply" else raw)
+            parts.append({"name": name, "member": member, "filetype": model_type, "dims": stats["dims"], "facets": stats["facets"], "included": True, "warning": ""})
         except Exception as exc:
-            parts.append({"name": name, "member": member, "filetype": "stl", "blocked": True, "dims": [0, 0, 0], "facets": 0, "included": False, "warning": _t("warn.stl_error", error=str(exc)[:100])})
+            parts.append({"name": name, "member": member, "filetype": model_type, "blocked": True, "dims": [0, 0, 0], "facets": 0, "included": False, "warning": _t("warn.stl_error", error=str(exc)[:100])})
     return parts
 
 
@@ -5288,10 +5819,10 @@ class PlatePilotPage(orca.pages.PagesPluginCapabilityBase):
         # "ask after every N archives" prompt are gone.
         for key in ("folder", "folder_grants", "auto_refresh", "poll_seconds", "batch_size"):
             config.pop(key, None)
-        configured_types = config.get("model_types", ["stl", "step", "3mf"])
+        configured_types = config.get("model_types", ["stl", "step", "3mf", "obj", "amf", "ply"])
         if not isinstance(configured_types, (list, tuple, set)):
-            configured_types = ["stl", "step", "3mf"]
-        config["model_types"] = [t for t in ("stl", "step", "3mf") if t in configured_types]
+            configured_types = ["stl", "step", "3mf", "obj", "amf", "ply"]
+        config["model_types"] = [t for t in ("stl", "step", "3mf", "obj", "amf", "ply") if t in configured_types]
         # Older versions stored paths verbatim, so the same folder could appear twice
         # ("G:\Download" and "g:\download\"). Keep the first spelling of each folder.
         folders, seen = [], set()
@@ -5311,6 +5842,8 @@ class PlatePilotPage(orca.pages.PagesPluginCapabilityBase):
             config["language"] = "auto"
         if config.get("theme") not in THEMES:
             config["theme"] = "orca"
+        if config.get("library_view") not in ("list", "cards"):
+            config["library_view"] = "cards"
         if config.get("library_sort") not in ("newest", "name", "recent"):
             config["library_sort"] = "newest"
         return config
@@ -5320,6 +5853,8 @@ class PlatePilotPage(orca.pages.PagesPluginCapabilityBase):
 
     def _save(self, config):
         self.save_config(json.dumps(config, ensure_ascii=False))
+        self._library()["watch_roots"] = list(config.get("folders", []))
+        self._save_library()
 
     def _notice(self, message, level="info"):
         self.post_message({"type": "notice", "message": message, "level": level})
@@ -5378,6 +5913,133 @@ class PlatePilotPage(orca.pages.PagesPluginCapabilityBase):
         except Exception:
             return False
 
+    def _categories(self):
+        library = self._library()
+        for key in ('categories', 'source_categories'):
+            if not isinstance(library.get(key), dict):
+                library[key] = {}
+        return library['categories'], library['source_categories']
+
+    def _category_action(self, data, config):
+        categories, assignments = self._categories()
+        previous = json.loads(json.dumps([categories, assignments]))
+        action, ident = data.get('action'), str(data.get('id', ''))
+        if action in ('create', 'rename'):
+            name = str(data.get('name', '')).strip()
+            if not name or len(name) > 60 or any(ord(c) < 32 for c in name):
+                raise ValueError(_t('cat.invalid'))
+            if any(n.casefold() == name.casefold() and k != ident for k,n in categories.items()):
+                raise ValueError(_t('cat.duplicate'))
+            if action == 'create':
+                if len(categories) >= 100:
+                    raise ValueError(_t('cat.invalid'))
+                ident = hashlib.sha256(os.urandom(16)).hexdigest()[:16]
+            elif ident not in categories:
+                raise ValueError(_t('cat.invalid'))
+            categories[ident] = name
+        elif action == 'delete':
+            if ident not in categories:
+                raise ValueError(_t('cat.invalid'))
+            del categories[ident]
+            for key, values in list(assignments.items()):
+                assignments[key] = [v for v in values if v != ident]
+        elif action == 'assign':
+            path = str(data.get('path', ''))
+            if self._row(path) is None:
+                raise ValueError(_t('err.source_gone'))
+            ids = data.get('categories', [])
+            if not isinstance(ids, list) or any(not isinstance(i,str) or i not in categories for i in ids):
+                raise ValueError(_t('cat.invalid'))
+            assignments[_folder_key(path)] = list(dict.fromkeys(ids))
+        else:
+            raise ValueError(_t('cat.invalid'))
+        if not self._save_library():
+            self._library()['categories'], self._library()['source_categories'] = previous
+            raise OSError(_t('err.no_storage', error='Could not save library state'))
+        self._post_rows(config)
+
+    def _thumbnail_cache(self, key, create):
+        folder = self._storage('thumbnails')
+        path = os.path.join(folder, hashlib.sha256(key.encode('utf-8')).hexdigest()+'.json')
+        if os.path.isfile(path) and os.path.getsize(path) < 4*1024*1024:
+            try:
+                with open(path, encoding='utf-8') as stream:
+                    return json.load(stream)['uri']
+            except (OSError, ValueError, KeyError, TypeError):
+                pass
+        uri = create()
+        if uri:
+            with open(path+'.tmp', 'w', encoding='utf-8') as stream:
+                json.dump({'uri':uri},stream)
+            os.replace(path+'.tmp',path)
+            files=sorted((os.path.join(folder,n) for n in os.listdir(folder) if re.fullmatch(r'[0-9a-f]{64}\.json',n)),key=os.path.getmtime,reverse=True)
+            for stale in files[256:]:
+                try: os.remove(stale)
+                except OSError: pass
+        return uri
+
+    def _source_thumbnail(self, row, config, manual=False):
+        path = row['path']
+        self._selected_root(path, config)
+        if _cloud_only(path) or not _orca_can_read(path):
+            return ''
+        allowed = self._is_added(path) or any(_is_inside(path,r) for r in _DECLARED_LIBRARY_ROOTS)
+        key = 'source:'+path+':'+row['fingerprint']
+        def image(raw, name):
+            if name.lower().endswith('.3mf'):
+                thumb = _embedded_thumbnail(raw)
+                if thumb: return thumb
+                items = _threemf_parts(raw)
+                return _thumbnail_svg(items[0].stl) if items else ''
+            return _thumbnail_svg(_obj_to_stl(raw) if name.lower().endswith('.obj') else _ply_to_stl(raw) if name.lower().endswith('.ply') else raw)
+        def create():
+            if not allowed and not manual:
+                return ''
+            if row['kind'] == 'zip':
+                with zipfile.ZipFile(path) as archive:
+                    candidates=[i for i in archive.infolist() if i.filename.lower().endswith(('.stl','.3mf','.obj','.ply')) and 0<i.file_size<=MAX_STL_BYTES]
+                    candidates.sort(key=lambda i:(not i.filename.lower().endswith('.3mf'),i.filename.casefold()))
+                    for info in candidates[:3]:
+                        try:
+                            uri=image(archive.read(info),info.filename)
+                            if uri:return uri
+                        except (OSError,ValueError,zipfile.BadZipFile): pass
+            else:
+                names=[os.path.basename(path)] if row['kind']=='file' else row.get('files',[])
+                folder=os.path.dirname(path) if row['kind']=='file' else path
+                names=sorted((n for n in names if n.lower().endswith(('.stl','.3mf','.obj','.ply'))),key=lambda n:(not n.lower().endswith('.3mf'),n.casefold()))
+                for name in names[:3]:
+                    candidate=os.path.join(folder,name)
+                    if not _safe_archive_path(candidate,folder) or _cloud_only(candidate) or os.path.getsize(candidate)>MAX_STL_BYTES:
+                        continue
+                    try:
+                        with open(candidate,'rb') as stream: uri=image(stream.read(MAX_STL_BYTES+1),name)
+                        if uri:return uri
+                    except (OSError,ValueError,zipfile.BadZipFile): pass
+            return ''
+        return self._thumbnail_cache(key,create)
+
+    def _thumbnail_request(self, data, config):
+        key=str(data.get('key',''))
+        try:
+            if data.get('type')=='thumbnail_source':
+                row=self._row(str(data.get('path','')))
+                if row is None:raise ValueError(_t('err.source_gone'))
+                uri=self._source_thumbnail(row,config,bool(data.get('manual')))
+            else:
+                if data.get('source') != getattr(self,'_selected_path',None):
+                    raise ValueError(_t('err.source_gone'))
+                parts=getattr(self,'_open_parts',[]);index=int(data.get('index',-1))
+                if not 0<=index<len(parts) or parts[index].get('blocked') or parts[index].get('filetype') not in ('stl','3mf','obj','ply'):
+                    raise ValueError(_t('err.no_preview'))
+                raw=self._read_stl_blobs(self._selected_source,parts,[parts[index]['member']])[parts[index]['member']]
+                uri=self._thumbnail_cache('part:'+hashlib.sha256(raw).hexdigest(),lambda:_thumbnail_svg(raw))
+            self.post_message({'type':'thumbnail','key':key,'uri':uri,'token':data.get('token')})
+        except Exception:
+            # A failed thumbnail must neither hide the source nor leave the UI queue waiting.
+            self.post_message({'type':'thumbnail','key':key,'uri':'','token':data.get('token')})
+
+
     def _library(self):
         """The saved library state: seen sources, opened archives' model counts, folder summaries."""
         if getattr(self, "_library_state", None) is None:
@@ -5395,8 +6057,9 @@ class PlatePilotPage(orca.pages.PagesPluginCapabilityBase):
             with open(path + ".tmp", "w", encoding="utf-8") as stream:
                 json.dump(self._library(), stream, ensure_ascii=False)
             os.replace(path + ".tmp", path)
+            return True
         except (OSError, ValueError):
-            pass
+            return False
 
     def _add_folder(self, config, folder):
         """Watch a folder the user chose, skipping duplicates and folders already covered by another one."""
@@ -5458,7 +6121,7 @@ class PlatePilotPage(orca.pages.PagesPluginCapabilityBase):
                     summaries[key] = {"checked": time.time(), "unreadable": True}
                     continue
                 found, truncated, skipped = _scan_folder(folder, config.get("recursive", True) or origin == "added",
-                                                         split_root=origin != "added")
+                                                         split_root=origin != "added", cache=library.setdefault("directory_index", {}))
                 # Files dropped or pasted into PlatePilot are news too: they show under New until seen.
                 first_scan = origin != "added" and "sources" not in summaries.get(key, {})
                 summaries[key] = _update_library(library, folder, found, truncated, first_scan)
@@ -5482,6 +6145,8 @@ class PlatePilotPage(orca.pages.PagesPluginCapabilityBase):
         for key in [k for k in summaries if k not in current]:
             del summaries[key]
         self._save_library()
+        library["watch_roots"] = list(config.get("folders", []))
+        self._save_library()
         self._rows = rows
         self._post_rows(config)
 
@@ -5502,6 +6167,7 @@ class PlatePilotPage(orca.pages.PagesPluginCapabilityBase):
         return os.path.join(*parts)
 
     def _post_rows(self, config):
+        categories, assignments = self._categories()
         hidden = config.get("hidden", {})
         favorites = self._library().get("favorites", {})
         if not isinstance(favorites, dict):
@@ -5509,7 +6175,7 @@ class PlatePilotPage(orca.pages.PagesPluginCapabilityBase):
         opened = self._library().get("last_opened", {})
         if not isinstance(opened, dict):
             opened = {}
-        enabled_types = set(config.get("model_types", ["stl", "step", "3mf"]))
+        enabled_types = set(config.get("model_types", ["stl", "step", "3mf", "obj", "amf", "ply"]))
         visible = []
         for row in getattr(self, "_rows", []):
             # 0.4 and older hid model folders with an empty fingerprint.
@@ -5520,6 +6186,9 @@ class PlatePilotPage(orca.pages.PagesPluginCapabilityBase):
             if counts is not None and not any(counts.get(t, 0) for t in enabled_types):
                 continue
             item = {k: row.get(k) for k in ("kind", "name", "path", "count", "size", "root", "warning", "new", "added", "likely", "time")}
+            item["fingerprint"] = row.get("fingerprint", "")
+            item["categories"] = [c for c in assignments.get(_folder_key(row["path"]), []) if c in categories]
+            item["thumbnail_allowed"] = self._is_added(row["path"]) or any(_is_inside(row["path"],r) for r in _DECLARED_LIBRARY_ROOTS)
             item["favorite"] = bool(favorites.get(_folder_key(row["path"])))
             last_opened = opened.get(_folder_key(row["path"]), 0)
             item["last_opened"] = last_opened if isinstance(last_opened, (int, float)) and math.isfinite(last_opened) and last_opened >= 0 else 0
@@ -5528,7 +6197,8 @@ class PlatePilotPage(orca.pages.PagesPluginCapabilityBase):
         visible.sort(key=lambda item: -(item.get("time") or 0))   # newest first
         summaries = self._library().get("folders", {})
         folders = [{"path": folder, "origin": origin, **summaries.get(_folder_key(folder), {})} for folder, origin in self._roots(config)]
-        self.post_message({"type": "archives", "archives": visible, "folders": folders})
+        self.post_message({"type": "archives", "archives": visible, "folders": folders,
+                           "categories": [{"id": k, "name": name, "count": sum(k in r["categories"] for r in visible)} for k,name in sorted(categories.items(),key=lambda x:x[1].casefold())]})
 
     def _row(self, path):
         return next((r for r in getattr(self, "_rows", []) if r["path"] == path), None)
@@ -5572,7 +6242,7 @@ class PlatePilotPage(orca.pages.PagesPluginCapabilityBase):
             names = ([os.path.basename(path)] if kind == "file" else
                      row["files"] if row else sorted(n for n in os.listdir(path) if _model_type_for_name(n)))
             unsafe = [n for n in names if not _orca_can_read(os.path.join(folder, n))]
-            readable = [n for n in names if n not in unsafe and _model_type_for_name(n) in ("stl", "3mf")
+            readable = [n for n in names if n not in unsafe and _model_type_for_name(n) in ("stl", "3mf", "obj", "ply")
                         and os.path.getsize(os.path.join(folder, n)) <= MAX_STL_BYTES]
             catalog = tuple((n, _t("warn.unsafe_name") if n in unsafe else "") for n in names if n not in readable)
             copy = _snapshot_folder(folder, readable, self._storage("folders"),
@@ -5581,12 +6251,13 @@ class PlatePilotPage(orca.pages.PagesPluginCapabilityBase):
             source = (copy, "folder", copy, catalog)
             parts = _read_loose_folder(copy, copy, catalog)
             # STEP files are not copied: their part points at the original, which Orca opens.
-            steps = {n for n in names if _model_type_for_name(n) == "step"}
+            steps = {n for n in names if _model_type_for_name(n) in ("step", "amf")}
             for part in parts:
-                if part["filetype"] == "step" and part["name"] in steps:
+                if part["filetype"] in ("step", "amf") and part["name"] in steps:
                     part["member"] = os.path.join(folder, part["name"])
                     part["open_in_orca"] = part["name"] not in unsafe
         self._selected_source = source
+        self._selected_path = path
         self._selected_name = row["name"] if row is not None else os.path.basename(path)
         self._last_plan = None
         self._open_parts = parts
@@ -5835,6 +6506,10 @@ class PlatePilotPage(orca.pages.PagesPluginCapabilityBase):
                     blobs[member] = stream.read(MAX_STL_BYTES + 1)
                 if len(blobs[member]) > MAX_STL_BYTES:
                     raise ValueError(_t("err.stl_limit", mb=MAX_STL_BYTES // (1024 * 1024)))
+        for member in members:
+            if _split_member(member)[0].lower().endswith((".obj", ".ply")):
+                convert = _obj_to_stl if _split_member(member)[0].lower().endswith(".obj") else _ply_to_stl
+                blobs[member] = convert(blobs[member])
         return blobs
 
     # The basket: parts from several sources, laid out together. Each entry remembers where its
@@ -5867,7 +6542,7 @@ class PlatePilotPage(orca.pages.PagesPluginCapabilityBase):
         name = getattr(self, "_selected_name", "") or os.path.basename(source[0])
         for part in self._current_parts(config):
             member = part.get("member")
-            if member not in members or part.get("filetype") not in ("stl", "3mf") or part.get("blocked"):
+            if member not in members or part.get("filetype") not in ("stl", "3mf", "obj", "ply") or part.get("blocked"):
                 continue
             turn = getattr(self, "_turns", {}).get(member)
             if any(e["source"][0] == source[0] and e["member"] == member and e["turn"] == turn for e in entries):
@@ -5980,7 +6655,7 @@ class PlatePilotPage(orca.pages.PagesPluginCapabilityBase):
         so Orca stays responsive while a big source is checked."""
         parts = getattr(self, "_open_parts", [])
         source = getattr(self, "_selected_source", None)
-        usable = [i for i, part in enumerate(parts) if part.get("filetype") in ("stl", "3mf") and part.get("member") and not part.get("blocked")]
+        usable = [i for i, part in enumerate(parts) if part.get("filetype") in ("stl", "3mf", "obj", "ply") and part.get("member") and not part.get("blocked")]
         later = [i for i in usable if i >= index]
         if not later or not source:
             self.post_message({"type": "orient_advice", "index": -1, "next": -1, "done": len(usable), "total": len(usable),
@@ -6050,7 +6725,7 @@ class PlatePilotPage(orca.pages.PagesPluginCapabilityBase):
         ws = self._workset(config, from_basket)
         included = set(str(value) for value in included)
         all_parts = ws["parts"]
-        parts = [part for part in all_parts if part.get("filetype") in ("stl", "3mf") and (ws["basket"] or part.get("member") in included)]
+        parts = [part for part in all_parts if part.get("filetype") in ("stl", "3mf", "obj", "ply") and (ws["basket"] or part.get("member") in included)]
         if not parts:
             raise ValueError(_t("err.select_stl"))
         if len(parts) > MAX_NATIVE_PARTS:
@@ -6165,12 +6840,14 @@ class PlatePilotPage(orca.pages.PagesPluginCapabilityBase):
                 config["language"] = language if language in ("auto",) + LANGUAGES else "auto"
                 theme = incoming.get("theme", config.get("theme", "orca"))
                 config["theme"] = theme if theme in THEMES else "orca"
+                view = incoming.get("library_view", config["library_view"])
+                config["library_view"] = view if view in ("list", "cards") else "cards"
                 library_sort = incoming.get("library_sort", config["library_sort"])
                 config["library_sort"] = library_sort if library_sort in ("newest", "name", "recent") else "newest"
-                incoming_types = incoming.get("model_types", config.get("model_types", ["stl", "step", "3mf"]))
+                incoming_types = incoming.get("model_types", config.get("model_types", ["stl", "step", "3mf", "obj", "amf", "ply"]))
                 if not isinstance(incoming_types, (list, tuple, set)):
-                    incoming_types = ["stl", "step", "3mf"]
-                config["model_types"] = [t for t in ("stl", "step", "3mf") if t in incoming_types]
+                    incoming_types = ["stl", "step", "3mf", "obj", "amf", "ply"]
+                config["model_types"] = [t for t in ("stl", "step", "3mf", "obj", "amf", "ply") if t in incoming_types]
                 self._save(config)
                 if getattr(self, "_rows", None) is not None:
                     self._post_rows(config)
@@ -6212,6 +6889,8 @@ class PlatePilotPage(orca.pages.PagesPluginCapabilityBase):
                     self._publish_folders(config)
                     self._scan(config)
             elif kind == "scan":
+                if data.get("full"):
+                    self._library().pop("directory_index", None)
                 try:
                     self._scan(config)
                 except Exception as exc:
@@ -6222,6 +6901,16 @@ class PlatePilotPage(orca.pages.PagesPluginCapabilityBase):
                 self._post_rows(config)
             elif kind == "open_model":
                 self._open_source(config, str(data.get("path", "")), data.get("kind") if data.get("kind") in ("zip", "file") else "folder")
+            elif kind == "category":
+                self._category_action(data, config)
+            elif kind in ("thumbnail_source", "thumbnail_part"):
+                self._thumbnail_request(data, config)
+            elif kind == "reveal_source":
+                path = str(data.get("path", ""))
+                if self._row(path) is None:
+                    raise ValueError(_t("err.source_gone"))
+                self._selected_root(path, config)
+                _reveal_source(path)
             elif kind == "set_favorite":
                 path = str(data.get("path", ""))
                 row = self._row(path)
@@ -6294,7 +6983,7 @@ class PlatePilotPage(orca.pages.PagesPluginCapabilityBase):
                     if index < 0 or index >= len(parts):
                         raise ValueError(_t("err.part_missing"))
                     member = parts[index].get("member")
-                    if not member or parts[index].get("filetype") not in ("stl", "3mf") or parts[index].get("blocked"):
+                    if not member or parts[index].get("filetype") not in ("stl", "3mf", "obj", "ply") or parts[index].get("blocked"):
                         raise ValueError(_t("err.no_preview"))
                     if source[1] != "zip" and not _safe_archive_path(_split_member(member)[0], source[2]):
                         raise ValueError(_t("err.stl_outside"))
@@ -6312,7 +7001,7 @@ class PlatePilotPage(orca.pages.PagesPluginCapabilityBase):
                 while len(previews) > 1 and (len(previews) > 12 or sum(len(v["vertices"] or "") for v in previews.values()) > 96 * 1024 * 1024):
                     previews.pop(next(iter(previews)))
                 self.post_message({"type": "preview", "name": parts[index]["name"], "facets": info["facets"], "dims": info["dims"], "vertices": info["vertices"]})
-            elif kind == "plan":
+            elif kind in ("plan", "prepare_selection"):
                 ws = self._workset(config, bool(data.get("basket")))
                 all_parts = ws["parts"]
                 if ws["basket"]:
@@ -6351,6 +7040,10 @@ class PlatePilotPage(orca.pages.PagesPluginCapabilityBase):
                                    "view_budget": MAX_PLATE_VIEW_FACETS})
                 self._last_plan = {"source": ws["key"], "plates": result["plates"], "profile": profile, "exportable": exportable,
                                    "basket": ws["basket"]}
+                if kind == "prepare_selection":
+                    if not exportable:
+                        raise ValueError(_t("err.plan_not_exportable"))
+                    self.on_message({"type": "export_project"})
             elif kind == "export_project":
                 plan = getattr(self, "_last_plan", None)
                 try:
@@ -6412,4 +7105,5 @@ class PlatePilotPage(orca.pages.PagesPluginCapabilityBase):
 @orca.plugin
 class PlatePilotPlugin(orca.base):
     def register_capabilities(self):
+        _declare_library_permissions()
         orca.register_capability(PlatePilotPage)

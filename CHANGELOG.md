@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.11.0
+
+- **Categories:** create, rename and delete virtual categories; assign each source to several categories and filter by category or Uncategorized. Original files stay in place.
+- **Library browsing:** cards or a compact list, a physical folder tree, folder-path search, and Show in folder. Existing Favorites and sorting work with these filters.
+- **Thumbnails:** embedded PNG/JPEG covers from 3MF, generated geometry thumbnails for STL/OBJ/PLY/3MF, and per-part thumbnails. Visible covers load in a serial queue and use a bounded disk cache.
+- **Part workflow:** search part names, select only matching parts, isometric/top/front views, and send selected parts through the existing checked layout/export workflow with one button.
+- **Formats:** geometry preview, basket and layout for OBJ and ASCII/binary PLY; STEP and AMF use Orca's original-file importer. OBJ/PLY colors and materials are not retained in geometry conversion.
+- **Index:** reuse unchanged directory listings, detect changed model metadata, retry skipped folders on Full refresh, skip cloud-only placeholders and common system directories. Read declarations are limited to previously selected folder trees and take effect on Orca restart.
+- The new interface controls are translated into all ten supported languages. The wheel needs no additional Python packages.
+
 ## 0.10.7
 
 - **Library sorting.** Choose **Newest first**, **By name** or **Recently opened** above the source filters. Names sort naturally (Part 2 before Part 10); sorting works with Favorites, name search, source type and watched-folder filters. The chosen order and successful source-opening history are saved between OrcaSlicer sessions. Sources without opening history follow recently opened ones, newest first. Refreshing the library or starring a source does not mark it as opened.

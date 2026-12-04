@@ -8,14 +8,16 @@ PlatePilot is an [OrcaSlicer](https://github.com/OrcaSlicer/OrcaSlicer) plugin f
 
 ## Features
 
+- **Browse the library.** Use cards with thumbnails or a list, browse the folder tree, search sources and parts by name, and reveal originals in the file manager. Assign sources to multiple categories and filter by category without moving files. Refresh reuses unchanged directory listings and skips online-only placeholders. Full refresh retries skipped folders.
+
 - **Library sorting.** Choose Newest first, By name (Part 2 before Part 10) or Recently opened. The order and opening history are saved between sessions; sorting works with all library filters.
 
 - **Favorites.** Star frequently used archives, model folders and individual files. The Favorites filter works with name search, type and watched-folder filters; stars are saved between OrcaSlicer sessions.
 
-- **Model library.** Watches folders, finds ZIP archives and unpacked folders with STL, STEP and 3MF files, marks what is new since the last check (files you drop or paste included) and lists the newest first. Each folder shows a short summary: how many sources, how many are new, when it was checked. Search, filter by type or by folder, hide sources you don't need (the files stay on disk). Model files lying in the watched folder itself, as browsers save downloads, are listed one by one, each its own source.
-- **Drag and drop, or Add files.** Drop ZIP, STL, STEP or 3MF files or a whole folder onto PlatePilot, paste them with Ctrl+V, or pick them with **Add files**. They are copied into PlatePilot's own folder and opened right away. Any file name works, and Orca does not ask for permission.
+- **Model library.** Watches folders, finds ZIP archives and unpacked folders with STL, STEP, 3MF, OBJ, AMF and PLY files, marks what is new since the last check (files you drop or paste included) and lists the newest first. Each folder shows a short summary: how many sources, how many are new, when it was checked. Search, filter by type or by folder, hide sources you don't need (the files stay on disk). Model files lying in the watched folder itself, as browsers save downloads, are listed one by one, each its own source.
+- **Drag and drop, or Add files.** Drop ZIP, STL, STEP, 3MF, OBJ, AMF or PLY files or a whole folder onto PlatePilot, paste them with Ctrl+V, or pick them with **Add files**. They are copied into PlatePilot's own folder and opened right away. Any file name works, and Orca does not ask for permission.
 - **A tidy list.** Archives that were never opened are judged by their names. Model downloads are listed up front; programs, drivers and archives with unclear names wait in a collapsed group at the bottom, and search still finds them.
-- **STL and 3MF parts** are previewed, laid out and sent to Prepare; each object of a 3MF is a part. **STEP parts** open in Orca with one button: Orca converts them itself.
+- **STL, 3MF, OBJ and PLY parts** can be previewed, laid out and sent to Prepare. Each 3MF object is a part. OBJ and PLY conversion keeps the geometry. STEP and AMF use Orca’s original-file importer.
 - **Parts longer than the bed side** are turned diagonally when that makes them fit, in both arrange modes.
 - **Basket: parts from several sources together.** Press **To basket** in any archive or folder, then lay out the basket's parts as one set: two archives with one model each on a single plate, with as many copies of a part as you need. The project is named after the sources.
 - **Parts lying the wrong way.** Downloaded parts sometimes lie upside down or on a narrow edge, which means more supports. PlatePilot checks every part of a source and marks the ones that would print with clearly less overhang on another side. **Turn** lays such a part down properly, **Turn all suggested** does it for all of them; nothing is turned without you. In Orca auto-arrange you can instead let Orca's own Auto orient turn every part.
@@ -53,7 +55,7 @@ PlatePilot is an [OrcaSlicer](https://github.com/OrcaSlicer/OrcaSlicer) plugin f
 
 1. Open the **PlatePilot** tab and drop a ZIP or STL files onto it. Or click **Settings** and add a folder to watch: click **Choose folder…** or paste a folder path. Paths in quotes, as Windows Explorer's "Copy as path" makes them, are fine.
 2. The folders are checked when PlatePilot opens and when you come back to the tab. **Refresh** checks them right away. Nothing runs in the background.
-3. Pick an archive or folder, and click a part to preview it.
+3. Open a source and click a part for the interactive preview. Use **Selected to Prepare** to calculate and open the layout for the selected parts in one step.
 4. Tick the parts you want and pick a mode:
    - **PlatePilot layout:** set the gap, click **Calculate**, check the plates, then click **Open in Prepare**.
    - **Orca auto-arrange:** click **Arrange in Orca**. Tick **Turn parts (Orca auto-orient)** to let Orca lay every part down first.
@@ -116,9 +118,11 @@ PlatePilot — плагин для [OrcaSlicer](https://github.com/OrcaSlicer/Or
 
 - **Сортировка библиотеки.** Выбирайте «Сначала новые», «По названию» (Part 2 перед Part 10) или «Недавно открытые». Порядок и история открытий сохраняются между запусками; сортировка работает вместе со всеми фильтрами библиотеки.
 
+- **Категории и просмотр.** Назначайте источникам несколько категорий и фильтруйте по ним. Для навигации есть дерево папок, плитки с миниатюрами, поиск по деталям и открытие исходной папки. Отмеченные детали можно собрать в проект кнопкой **«Выбранное в Подготовку»**.
+
 - **Избранное.** Отмечайте звёздочкой часто используемые архивы, папки моделей и отдельные файлы. Фильтр «Избранное» работает вместе с поиском, типом источника и выбором папки; отметки сохраняются после перезапуска OrcaSlicer.
 
-- **Библиотека моделей.** Следит за папками, находит ZIP-архивы и распакованные папки с STL, STEP и 3MF отмечает новое с прошлой проверки (включая перетащенные и вставленные файлы) и показывает самые свежие первыми. У каждой папки — короткая сводка: сколько источников, сколько новых, когда проверялась. Поиск, фильтр по типу и по папке, скрытие ненужных источников (файлы остаются на диске). Файлы моделей, лежащие прямо в отслеживаемой папке (так браузер сохраняет загрузки), показываются по одному, каждый своим источником.
+- **Библиотека моделей.** Следит за папками, находит ZIP-архивы и распакованные папки с STL, STEP, 3MF, OBJ, AMF и PLY отмечает новое с прошлой проверки (включая перетащенные и вставленные файлы) и показывает самые свежие первыми. У каждой папки — короткая сводка: сколько источников, сколько новых, когда проверялась. Поиск, фильтр по типу и по папке, скрытие ненужных источников (файлы остаются на диске). Файлы моделей, лежащие прямо в отслеживаемой папке (так браузер сохраняет загрузки), показываются по одному, каждый своим источником.
 - **Перетаскивание и «Добавить файлы».** Перетащите на PlatePilot файлы ZIP, STL, STEP, 3MF или целую папку, вставьте их через Ctrl+V или выберите кнопкой **«Добавить файлы»**. Они копируются в собственную папку PlatePilot и сразу открываются. Имена файлов могут быть любыми, Orca не спрашивает разрешения.
 - **Аккуратный список.** Архивы, которые ещё не открывались, оцениваются по названию. Загрузки моделей идут в начале списка, а программы, драйверы и архивы с непонятными названиями свёрнуты в группу внизу; поиск находит и их.
 - **Детали STL и 3MF** показываются, раскладываются и отправляются в «Подготовку»; каждый объект 3MF — отдельная деталь. **STEP** открывается в Orca одной кнопкой: Orca преобразует его сама.

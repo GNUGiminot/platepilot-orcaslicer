@@ -1,0 +1,245 @@
+"""Local library features: persistent categories, index correctness, thumbnails and mesh formats."""
+import base64
+import io
+import json
+import os
+import struct
+import tempfile
+import unittest
+import zipfile
+from unittest.mock import patch
+
+from test_platepilot import pp, FakePage, box_stl, write_tree
+
+
+OBJ = b'v 0 0 0\nv 5 0 0\nv 5 4 0\nv 0 4 2\nf 1 2 3\nf -4 -2 -1\n'
+PNG = base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=')
+
+
+class LibraryTools(unittest.TestCase):
+    def setUp(self):
+        self.store = tempfile.TemporaryDirectory()
+        self.files = tempfile.TemporaryDirectory()
+        self.addCleanup(self.store.cleanup)
+        self.addCleanup(self.files.cleanup)
+        self.root = os.path.realpath(self.files.name)
+        self.path = os.path.join(self.root, 'bracket')
+        write_tree(self.root, {'bracket/a.stl': box_stl(5, 6, 7), 'bracket/b.stl': box_stl(3, 4, 5)})
+        self.page = self.restart()
+
+    def restart(self):
+        page = FakePage(self.store.name)
+        page.config_text = json.dumps({'folders': [self.root]})
+        page.send({'type': 'scan'})
+        return page
+
+    def message(self, page=None):
+        return next(m for m in reversed((page or self.page).messages) if m.get('type') == 'archives')
+
+    def action(self, action, **data):
+        self.page.send({'type': 'category', 'action': action, **data})
+
+    def create(self, name):
+        self.action('create', name=name)
+        return next(c['id'] for c in self.message()['categories'] if c['name'] == name)
+
+    def test_categories_assign_multiple_rename_and_survive_restart(self):
+        a, b = self.create('Printer'), self.create('House')
+        with open(os.path.join(self.path, 'a.stl'), 'rb') as stream:
+            before = stream.read()
+        self.action('assign', path=self.path, categories=[a, b, a])
+        self.action('rename', id=a, name='For printer')
+        restarted = self.restart()
+        self.assertEqual(self.message(restarted)['archives'][0]['categories'], [a, b])
+        self.assertEqual({c['name'] for c in self.message(restarted)['categories']}, {'For printer', 'House'})
+        self.assertEqual({c['count'] for c in self.message(restarted)['categories']}, {1})
+        with open(os.path.join(self.path, 'a.stl'), 'rb') as stream:
+            self.assertEqual(stream.read(), before)
+        self.assertFalse(any(m.get('type') == 'archive' for m in self.page.messages))
+
+    def test_delete_category_only_removes_that_label(self):
+        a,b = self.create('One'),self.create('Two')
+        self.action('assign',path=self.path,categories=[a,b])
+        self.action('delete',id=a)
+        self.assertEqual(self.message()['archives'][0]['categories'],[b])
+        self.assertTrue(os.path.isfile(os.path.join(self.path,'a.stl')))
+        self.assertEqual(self.message()['categories'][0]['count'],1)
+
+    def test_category_names_validate_without_losing_existing_data(self):
+        self.create('Printer')
+        for name in ('', ' ', 'x'*61, 'printer', 'bad\nname'):
+            self.page.on_message({'type':'category','action':'create','name':name})
+            self.assertEqual(self.page.messages[-1]['type'],'error')
+        self.assertEqual(len(self.page._categories()[0]),1)
+
+    def test_forged_assignment_cannot_touch_unknown_sources_or_categories(self):
+        for values in ({'path':'C:\\Windows','categories':[]},{'path':self.path,'categories':['unknown']}):
+            self.page.on_message({'type':'category','action':'assign',**values})
+            self.assertEqual(self.page.messages[-1]['type'],'error')
+        self.assertFalse(self.page._categories()[1])
+
+    def test_category_stays_after_content_changes_and_folder_readd(self):
+        cat=self.create('Keep')
+        self.action('assign',path=self.path,categories=[cat])
+        write_tree(self.root,{'bracket/a.stl':box_stl(10,11,12)})
+        self.page.send({'type':'remove_folder','path':self.root})
+        self.assertEqual(self.message()['archives'],[])
+        self.assertEqual(self.message(self.restart())['archives'][0]['categories'],[cat])
+
+    def test_refresh_reuses_listings_and_detects_file_edits(self):
+        cache={}
+        first,_,_=pp._scan_folder(self.root,cache=cache)
+        with patch.object(pp.os,'scandir',wraps=os.scandir) as scan:
+            second,_,_=pp._scan_folder(self.root,cache=cache)
+            self.assertEqual(scan.call_count,0)
+        self.assertEqual(first[0]['fingerprint'],second[0]['fingerprint'])
+        write_tree(self.root,{'bracket/a.stl':box_stl(10,11,12)})
+        changed,_,_=pp._scan_folder(self.root,cache=cache)
+        self.assertNotEqual(first[0]['fingerprint'],changed[0]['fingerprint'])
+
+    def test_refresh_detects_new_and_deleted_files(self):
+        cache={}
+        pp._scan_folder(self.root,cache=cache)
+        write_tree(self.root,{'new.stl':box_stl(1,2,3)})
+        rows,_,_=pp._scan_folder(self.root,split_root=True,cache=cache)
+        self.assertIn('new.stl',[r['name'] for r in rows])
+        os.remove(os.path.join(self.root,'new.stl'))
+        rows,_,_=pp._scan_folder(self.root,split_root=True,cache=cache)
+        self.assertNotIn('new.stl',[r['name'] for r in rows])
+
+    def test_full_refresh_discards_denial_cache(self):
+        self.page._library()['directory_index']={pp._folder_key(self.root):{'denied':True}}
+        self.page.send({'type':'scan'})
+        self.assertEqual(self.message()['archives'],[])
+        self.page.send({'type':'scan','full':True})
+        self.assertEqual(len(self.message()['archives']),1)
+
+    def test_source_scan_skips_cloud_only_files_without_opening_them(self):
+        with patch.object(pp,'_cloud_only',side_effect=lambda path,stat=None:path.endswith('a.stl')):
+            rows,_,_=pp._scan_folder(self.root)
+        self.assertEqual(rows[0]['files'],['b.stl'])
+        from types import SimpleNamespace
+        self.assertTrue(pp._cloud_only('unused',SimpleNamespace(st_file_attributes=0x1000)))
+        self.assertFalse(pp._cloud_only('unused',SimpleNamespace(st_file_attributes=0)))
+
+    def test_thumbnail_keeps_selection_history_and_originals_unchanged(self):
+        self.page.send({'type':'thumbnail_source','path':self.path,'key':'cover','manual':True})
+        msg=self.page.messages[-1]
+        self.assertEqual(msg['type'],'thumbnail')
+        self.assertTrue(msg['uri'].startswith('data:image/svg+xml;base64,'))
+        self.assertIsNone(getattr(self.page,'_selected_source',None))
+        self.assertFalse(self.page._library().get('last_opened'))
+        self.assertEqual(len(os.listdir(self.path)),2)
+
+    def test_part_thumbnail_cache_reuses_geometry_render(self):
+        self.page.send({'type':'open_model','path':self.path,'kind':'folder'})
+        request={'type':'thumbnail_part','source':self.path,'index':0,'key':'part','token':1}
+        self.page.send(request)
+        uri=self.page.messages[-1]['uri']
+        self.assertTrue(uri)
+        with patch.object(pp,'_thumbnail_svg',side_effect=AssertionError('should use cache')):
+            self.page.send(request)
+        self.assertEqual(self.page.messages[-1]['uri'],uri)
+        self.page.send(dict(request,source='missing'))
+        self.assertEqual(self.page.messages[-1]['uri'],'')
+
+    def test_embedded_thumbnail_uses_png_and_rejects_svg(self):
+        def archive(name,content):
+            out=io.BytesIO()
+            with zipfile.ZipFile(out,'w') as z:z.writestr(name,content)
+            return out.getvalue()
+        uri=pp._embedded_thumbnail(archive('Metadata/thumbnail.png',PNG))
+        self.assertEqual(base64.b64decode(uri.split(',')[1]),PNG)
+        self.assertEqual(pp._embedded_thumbnail(archive('Metadata/thumbnail.svg',b'<svg onload="alert(1)"/>')),'')
+        self.assertEqual(pp._embedded_thumbnail(b'bad'), '')
+
+    def test_obj_preview_basket_and_geometry_conversion(self):
+        write_tree(self.root,{'part.obj':OBJ})
+        self.page.send({'type':'scan'})
+        path=os.path.join(self.root,'part.obj')
+        self.page.send({'type':'open_model','path':path,'kind':'file'})
+        part=self.page._open_parts[0]
+        self.assertEqual((part['filetype'],part['facets']),('obj',2))
+        self.assertEqual(part['dims'],[5,4,2])
+        self.page.send({'type':'basket_add','members':[part['member']]})
+        self.assertEqual(self.page._basket_entries()[0]['dims'],[5,4,2])
+
+    def test_obj_concave_polygon_preserves_area_and_negative_indices(self):
+        raw=pp._obj_to_stl(b'v 0 0 0\nv 2 0 0\nv 2 2 0\nv 1 1 0\nv 0 2 0\nf -5 -4 -3 -2 -1\n')
+        triangles,_=pp._sample_triangles(raw)
+        area=sum(abs((t[3]-t[0])*(t[7]-t[1])-(t[4]-t[1])*(t[6]-t[0]))/2 for t in triangles)
+        self.assertEqual((len(triangles),area),(3,3))
+        for bad in (b'v nan 0 0\nf 1 1 1',b'v 1 2 3\nf 0 1 1',b'v 0 0 0\nf 1 2 3'):
+            with self.assertRaises((ValueError,OverflowError)):pp._obj_to_stl(bad)
+
+    def test_ply_ascii_and_binary(self):
+        body=b'0 0 0\n3 0 0\n0 4 2\n3 0 1 2\n'
+        header=b'ply\nformat ascii 1.0\nelement vertex 3\nproperty float x\nproperty float y\nproperty float z\nelement face 1\nproperty list uchar int vertex_indices\nend_header\n'
+        for raw in (header+body,header.replace(b'ascii',b'binary_little_endian')+struct.pack('<9fB3i',0,0,0,3,0,0,0,4,2,3,0,1,2)):
+            info=pp._binary_stl_info(pp._ply_to_stl(raw))
+            self.assertEqual(info['dims'],[3,4,2])
+            self.assertEqual(info['facets'],1)
+
+    def test_show_in_folder_only_accepts_scanned_sources(self):
+        with patch.object(pp,'_reveal_source') as reveal:
+            self.page.send({'type':'reveal_source','path':self.path})
+            reveal.assert_called_once_with(self.path)
+            self.page.on_message({'type':'reveal_source','path':'C:\\Windows'})
+            self.assertEqual(self.page.messages[-1]['type'],'error')
+            self.assertEqual(reveal.call_count,1)
+
+    def test_new_formats_are_indexed_and_amf_is_delegated(self):
+        write_tree(self.root,{'part.obj':OBJ,'shape.amf':b'<amf/>','scan.ply':b'ply'})
+        self.page.send({'type':'scan'})
+        rows=self.message()['archives']
+        self.assertTrue({'part.obj','shape.amf','scan.ply'} <= {r['name'] for r in rows})
+        parts=pp._read_loose_folder(self.root,self.root)
+        amf=next(p for p in parts if p['filetype']=='amf')
+        self.assertTrue(amf['open_in_orca'])
+        self.assertFalse(amf['included'])
+
+    def test_prepare_selection_uses_existing_export_path(self):
+        self.page.send({'type':'open_model','path':self.path,'kind':'folder'})
+        members=[p['member'] for p in self.page._open_parts]
+        profile={'name':'QA','size':{'x':245,'y':245},'height':250}
+        with patch.object(pp,'_get_profile',return_value=profile), patch.object(pp,'_project_settings',return_value='{}'), patch.object(pp,'_open_project') as opened:
+            self.page.send({'type':'prepare_selection','included':members,'margin':4})
+            opened.assert_called_once()
+            output=opened.call_args.args[0]
+        self.assertTrue(os.path.isfile(output))
+        with zipfile.ZipFile(output) as archive:
+            self.assertIsNone(archive.testzip())
+        self.assertTrue(any(m.get('type')=='project_ready' and m.get('opened') for m in self.page.messages))
+
+    def test_prepare_selection_refuses_parts_that_do_not_fit(self):
+        self.page.send({'type':'open_model','path':self.path,'kind':'folder'})
+        profile={'name':'Too small','size':{'x':1,'y':1},'height':1}
+        with patch.object(pp,'_get_profile',return_value=profile),patch.object(pp,'_open_project') as opened:
+            self.page.on_message({'type':'prepare_selection','included':[self.page._open_parts[0]['member']],'margin':0})
+            self.assertEqual(self.page.messages[-1]['type'],'error')
+            opened.assert_not_called()
+
+    def test_category_save_failure_is_reported_without_phantom_changes(self):
+        with patch.object(self.page,'_save_library',return_value=False):
+            self.page.on_message({'type':'category','action':'create','name':'Cannot save'})
+        self.assertEqual(self.page.messages[-1]['type'],'error')
+        self.assertEqual(self.page._categories()[0],{})
+
+    def test_png_cover_inside_3mf_zip_and_preview_does_not_extract(self):
+        model=io.BytesIO()
+        with zipfile.ZipFile(model,'w') as archive:archive.writestr('Metadata/thumbnail.png',PNG)
+        path=os.path.join(self.root,'preview.zip')
+        with zipfile.ZipFile(path,'w') as archive:archive.writestr('model.3mf',model.getvalue())
+        self.page.send({'type':'scan'})
+        self.page.send({'type':'thumbnail_source','path':path,'key':'zip','manual':True})
+        uri=self.page.messages[-1]['uri']
+        self.assertTrue(uri.startswith('data:image/png;base64,'))
+        self.assertFalse(os.path.exists(os.path.join(self.root,'model.3mf')))
+
+    def test_declared_permissions_only_cover_previously_selected_folders(self):
+        self.page._library()['watch_roots']=[self.root]
+        self.page._save_library()
+        with patch.object(pp.orca,'request_permissions',create=True) as request:
+            pp._declare_library_permissions()
+            self.assertEqual(request.call_args.kwargs,{'fs_read':[self.root,self.root.rstrip('\\/')+os.sep+'*']})
+        pp._DECLARED_LIBRARY_ROOTS=[]

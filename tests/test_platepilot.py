@@ -576,7 +576,7 @@ class Library(unittest.TestCase):
     def test_part_file_counts(self):
         parts = [{"name": "Steve.3mf · 1", "member": "Steve.3mf#1"}, {"name": "Steve.3mf · 2", "member": "Steve.3mf#2"},
                  {"name": "Part#2.stl", "member": "dir/Part#2.stl"}, {"name": "big.3mf"}]
-        self.assertEqual(pp._part_file_counts(parts), {"stl": 1, "step": 0, "3mf": 2})
+        self.assertEqual(pp._part_file_counts(parts), {"stl": 1, "step": 0, "3mf": 2, "obj": 0, "amf": 0, "ply": 0})
 
     def test_sources_gone_from_disk_are_forgotten(self):
         gone = os.path.join(self.root, "gone.zip")
