@@ -196,6 +196,55 @@ class LibraryTools(unittest.TestCase):
         self.assertTrue(self.page.messages[-1]["uri"])
         self.assertNotIn("error", self.page.messages[-1])
 
+    def test_thumbnails_can_be_disabled_without_touching_model_or_cache(self):
+        cfg = self.page._config()
+        cfg["thumbnails_enabled"] = False
+        self.page.send({"type": "save_settings", "config": cfg})
+        self.assertFalse(self.page._config()["thumbnails_enabled"])
+        with patch.object(pp.shutil, "copytree", side_effect=AssertionError("thumbnail should not read")):
+            self.page.send({"type": "thumbnail_source", "path": self.path, "key": "off", "manual": True})
+        self.assertEqual(self.page.messages[-1]["key"], "off")
+        self.assertEqual(self.page.messages[-1]["uri"], "")
+
+    def test_bulk_does_not_prompt_for_a_separate_nested_permission(self):
+        chosen = (self.path, (), os.path.join(self.store.name, "sid"))
+        with patch.object(pp, "_short_copy_location", return_value=chosen), patch.object(pp.shutil, "copytree") as copy:
+            self.page.send({"type": "thumbnail_source", "path": self.path, "key": "deep",
+                            "manual": True, "bulk": True})
+            copy.assert_not_called()
+        self.assertEqual(self.page.messages[-1]["error"], pp._t("err.thumbnail_failed", error=pp._t("err.snapshot_deep_bulk")))
+
+    def test_automatic_cover_only_reads_after_grouped_copy_has_succeeded(self):
+        request = {"type": "thumbnail_source", "path": self.path, "key": "background"}
+        self.page.send(request)
+        self.assertFalse(self.page.messages[-1]["uri"])
+        self.page.send(dict(request, manual=True, bulk=True))
+        self.assertTrue(self.page.messages[-1]["uri"])
+        write_tree(self.root, {"other/c.stl": box_stl(3, 5, 6)})
+        self.page.send({"type": "scan"})
+        self.page.send(dict(request, path=os.path.join(self.root, "other")))
+        self.assertTrue(self.page.messages[-1]["uri"])
+
+    def test_dense_thumbnail_simplifies_the_entire_mesh(self):
+        model = box_stl(10, 20, 6)
+        count = struct.unpack_from("<I", model, 80)[0]
+        dense = model[:80] + struct.pack("<I", count * 500) + model[84:] * 500
+        with patch.object(pp, "_sample_triangles", side_effect=AssertionError("must not sample")):
+            uri = pp._thumbnail_svg(dense)
+        svg = base64.b64decode(uri.split(",", 1)[1]).decode("utf-8")
+        self.assertEqual(svg.count("<polygon"), count)
+        self.assertIn('viewBox="0 0 160 120"', svg)
+
+    @unittest.skipUnless(os.name == "nt", "Win32 path length contract")
+    def test_long_staging_path_uses_one_closer_ancestor(self):
+        folder = os.path.join(self.root, "branch-" + "x" * 50, "model-" + "y" * 40)
+        name = "part-" + "z" * 30 + ".stl"
+        cache = os.path.join(self.store.name, "cache-" + "w" * 60)
+        source, relative, staging = pp._short_copy_location(self.root, folder, [name], cache)
+        self.assertTrue(pp._safe_archive_path(source, self.root))
+        self.assertNotEqual(source, self.root)
+        self.assertLess(pp._win_path_units(os.path.join(staging, *relative, name)), 260)
+
     def test_source_scan_skips_cloud_only_files_without_opening_them(self):
         with patch.object(pp,'_cloud_only',side_effect=lambda path,stat=None:path.endswith('a.stl')):
             rows,_,_=pp._scan_folder(self.root)

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.4
+
+- Fix thumbnail and model loading when a deeply nested download creates a long Windows cache path. PlatePilot uses a shorter staging directory and narrows the copy scope for unusually deep sources.
+- Generate solid thumbnails from simplified full meshes. Embedded 3MF thumbnails are still used when available. Old generated covers are rebuilt on demand.
+- Load library thumbnails in a cancellable queue. Cached thumbnails are checked automatically, and new covers can be generated during the same session after a grouped source copy has succeeded. Use the Thumbnails checkbox to turn cover rendering off.
+
 ## 0.11.3
 
 - Group every external library scan under a single watched folder. An old checkbox or a reset Orca permission can no longer trigger separate scan requests for nested folders.

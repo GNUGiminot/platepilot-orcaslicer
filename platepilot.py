@@ -4,7 +4,7 @@
 # name = "PlatePilot"
 # description = "Model library for STL bundles: preview parts on the active printer bed, arrange them on several plates and open the project in Prepare."
 # author = "GNUGiminot"
-# version = "0.11.3"
+# version = "0.11.4"
 # ///
 
 """PlatePilot: an OrcaSlicer plugin that browses STL bundles and sends arranged multi-plate projects to Prepare."""
@@ -37,7 +37,7 @@ import orca
 codecs.lookup("cp437")
 
 
-VERSION = "0.11.3"
+VERSION = "0.11.4"
 # Support: the author's donation bot @GiminotDonateBot (Telegram Stars), project "platepilot".
 # The page only sends an amount; the link always comes from these tables.
 DONATE_BOT = "GiminotDonateBot"
@@ -105,7 +105,7 @@ CLI_SKIP_KEYS = {
 }
 DEFAULT_CONFIG = {
     "folders": [], "hidden": {}, "check_on_open": True, "recursive": True, "gpu_preview": True, "orca_orient": False,
-    "margin_mm": DEFAULT_MARGIN_MM,
+    "margin_mm": DEFAULT_MARGIN_MM, "thumbnails_enabled": True,
     "model_types": ["stl", "step", "3mf", "obj", "amf", "ply"], "arrange_mode": "own", "language": "auto", "theme": "orca", "library_sort": "newest", "library_view": "cards",
 }
 LANGUAGES = ("en", "ru", "de", "fr", "es", "pt_BR", "it", "tr", "ja", "zh_CN")
@@ -153,6 +153,12 @@ STRINGS = {
     "lib.view": ("Library view", "Вид библиотеки"),
     "lib.full_refresh": ("Full refresh", "Полная проверка"),
     "parts.search": ("Search parts by name", "Поиск деталей по названию"),
+    "thumb.load_all": ("Load thumbnails", "Загрузить миниатюры"),
+    "thumb.stop": ("Stop loading", "Остановить загрузку"),
+    "thumb.enabled": ("Thumbnails", "Миниатюры"),
+    "thumb.batch_progress": ("Thumbnails {done}/{total}", "Миниатюры {done}/{total}"),
+    "thumb.batch_done": ("Thumbnails checked: {done}/{total}. Unavailable: {missing}.", "Миниатюры проверены: {done}/{total}. Недоступно: {missing}."),
+    "thumb.stopped": ("Thumbnail loading stopped", "Загрузка миниатюр остановлена"),
     "thumb.load": ("Load preview", "Загрузить миниатюру"),
     "view.iso": ("Isometric", "Изометрия"),
     "view.top": ("Top", "Сверху"),
@@ -362,6 +368,9 @@ STRINGS = {
     # plugin messages and errors
     "err.folder_copy_permission": ("Orca did not allow this folder. To try again, choose Full refresh, then open the model or thumbnail.", "Orca не разрешила доступ к папке. Для повтора нажмите «Полная проверка», затем откройте модель или миниатюру."),
     "err.thumbnail_failed": ("Could not load preview: {error}", "Не удалось загрузить миниатюру: {error}"),
+    "err.snapshot_path": ("The model name is too long for the Windows preview cache. Shorten the file name and rescan.", "Имя модели слишком длинное для кэша Windows. Сократите имя файла и обновите библиотеку."),
+    "err.snapshot_deep_bulk": ("Open this deep source thumbnail separately.", "Откройте миниатюру этой глубоко вложенной модели отдельно."),
+    "err.snapshot_copy": ("Could not copy the model to the preview cache. {code}", "Не удалось скопировать модель в кэш предпросмотра. {code}"),
     "err.path_empty": ("enter a folder path", "укажи путь к папке"),
     "err.path_relative": ("enter the full folder path, for example {example}", "укажи полный путь к папке, например {example}"),
     "err.folder_missing": ("folder not found: {path}", "папка не найдена: {path}"),
@@ -459,6 +468,15 @@ _LANG = "en"
 # here shows in English. Names of Orca's own tabs and buttons follow Orca's translations.
 EXTRA_STRINGS = {
     "de": {
+        "err.snapshot_path": "Der Modellname ist für den Windows-Cache zu lang. Kürzen Sie ihn und aktualisieren Sie die Bibliothek.",
+        "err.snapshot_deep_bulk": "Öffnen Sie dieses tiefe Vorschaubild einzeln.",
+        "err.snapshot_copy": "Das Modell konnte nicht in den Vorschaubildcache kopiert werden. {code}",
+        "thumb.load_all": "Vorschaubilder laden",
+        "thumb.stop": "Laden stoppen",
+        "thumb.enabled": "Vorschaubilder",
+        "thumb.batch_progress": "Vorschaubilder {done}/{total}",
+        "thumb.batch_done": "Vorschaubilder geprüft: {done}/{total}. Nicht verfügbar: {missing}.",
+        "thumb.stopped": "Laden der Vorschaubilder gestoppt",
         "err.folder_copy_permission": "Orca hat den Ordnerzugriff nicht erlaubt. Wählen Sie Vollständig aktualisieren und öffnen Sie das Modell oder die Vorschau erneut.",
         "err.thumbnail_failed": "Vorschau konnte nicht geladen werden: {error}",
         "cat.all": "Alle Kategorien",
@@ -769,6 +787,15 @@ EXTRA_STRINGS = {
         "err.stl_changed": "eine STL hat sich nach der Berechnung geändert; berechnen Sie die Anordnung erneut"
     },
     "fr": {
+        "err.snapshot_path": "Le nom du modèle est trop long pour le cache Windows. Raccourcissez-le puis actualisez la bibliothèque.",
+        "err.snapshot_deep_bulk": "Ouvrez séparément cette miniature située dans un dossier profond.",
+        "err.snapshot_copy": "Impossible de copier le modèle dans le cache d’aperçu. {code}",
+        "thumb.load_all": "Charger les miniatures",
+        "thumb.stop": "Arrêter le chargement",
+        "thumb.enabled": "Miniatures",
+        "thumb.batch_progress": "Miniatures {done}/{total}",
+        "thumb.batch_done": "Miniatures vérifiées : {done}/{total}. Indisponibles : {missing}.",
+        "thumb.stopped": "Chargement des miniatures arrêté",
         "err.folder_copy_permission": "Orca a refusé l’accès au dossier. Lancez une actualisation complète, puis rouvrez le modèle ou l’aperçu.",
         "err.thumbnail_failed": "Impossible de charger l’aperçu : {error}",
         "cat.all": "Toutes les catégories",
@@ -1079,6 +1106,15 @@ EXTRA_STRINGS = {
         "err.stl_changed": "un STL a changé après le calcul ; recalculez la disposition"
     },
     "es": {
+        "err.snapshot_path": "El nombre del modelo es demasiado largo para la caché de Windows. Acórtalo y actualiza la biblioteca.",
+        "err.snapshot_deep_bulk": "Abre esta miniatura profunda por separado.",
+        "err.snapshot_copy": "No se pudo copiar el modelo a la caché de vistas previas. {code}",
+        "thumb.load_all": "Cargar miniaturas",
+        "thumb.stop": "Detener la carga",
+        "thumb.enabled": "Miniaturas",
+        "thumb.batch_progress": "Miniaturas {done}/{total}",
+        "thumb.batch_done": "Miniaturas comprobadas: {done}/{total}. No disponibles: {missing}.",
+        "thumb.stopped": "Carga de miniaturas detenida",
         "err.folder_copy_permission": "Orca no permitió el acceso a la carpeta. Actualiza todo y vuelve a abrir el modelo o la miniatura.",
         "err.thumbnail_failed": "No se pudo cargar la vista previa: {error}",
         "cat.all": "Todas las categorías",
@@ -1389,6 +1425,15 @@ EXTRA_STRINGS = {
         "err.stl_changed": "un STL cambió después del cálculo; vuelve a calcular la distribución"
     },
     "pt_BR": {
+        "err.snapshot_path": "O nome do modelo é longo demais para o cache do Windows. Encurte-o e atualize a biblioteca.",
+        "err.snapshot_deep_bulk": "Abra separadamente a miniatura desta pasta profunda.",
+        "err.snapshot_copy": "Não foi possível copiar o modelo para o cache da prévia. {code}",
+        "thumb.load_all": "Carregar miniaturas",
+        "thumb.stop": "Parar carregamento",
+        "thumb.enabled": "Miniaturas",
+        "thumb.batch_progress": "Miniaturas {done}/{total}",
+        "thumb.batch_done": "Miniaturas verificadas: {done}/{total}. Indisponíveis: {missing}.",
+        "thumb.stopped": "Carregamento de miniaturas interrompido",
         "err.folder_copy_permission": "O Orca não permitiu o acesso à pasta. Faça uma atualização completa e abra o modelo ou a prévia novamente.",
         "err.thumbnail_failed": "Não foi possível carregar a prévia: {error}",
         "cat.all": "Todas as categorias",
@@ -1699,6 +1744,15 @@ EXTRA_STRINGS = {
         "err.stl_changed": "um STL mudou depois do cálculo; calcule o layout de novo"
     },
     "it": {
+        "err.snapshot_path": "Il nome del modello è troppo lungo per la cache di Windows. Accorcialo e aggiorna la libreria.",
+        "err.snapshot_deep_bulk": "Apri a parte la miniatura in questa cartella profonda.",
+        "err.snapshot_copy": "Impossibile copiare il modello nella cache di anteprima. {code}",
+        "thumb.load_all": "Carica miniature",
+        "thumb.stop": "Interrompi caricamento",
+        "thumb.enabled": "Miniature",
+        "thumb.batch_progress": "Miniature {done}/{total}",
+        "thumb.batch_done": "Miniature verificate: {done}/{total}. Non disponibili: {missing}.",
+        "thumb.stopped": "Caricamento miniature interrotto",
         "err.folder_copy_permission": "Orca ha negato l’accesso alla cartella. Aggiorna tutto e riapri il modello o l’anteprima.",
         "err.thumbnail_failed": "Impossibile caricare l’anteprima: {error}",
         "cat.all": "Tutte le categorie",
@@ -2009,6 +2063,15 @@ EXTRA_STRINGS = {
         "err.stl_changed": "uno STL è cambiato dopo il calcolo; calcola di nuovo la disposizione"
     },
     "tr": {
+        "err.snapshot_path": "Model adı Windows önbelleği için çok uzun. Adı kısaltıp kitaplığı yenileyin.",
+        "err.snapshot_deep_bulk": "Bu derin klasördeki küçük resmi ayrı açın.",
+        "err.snapshot_copy": "Model önizleme önbelleğine kopyalanamadı. {code}",
+        "thumb.load_all": "Küçük resimleri yükle",
+        "thumb.stop": "Yüklemeyi durdur",
+        "thumb.enabled": "Küçük resimler",
+        "thumb.batch_progress": "Küçük resimler {done}/{total}",
+        "thumb.batch_done": "Denetlenen küçük resimler: {done}/{total}. Kullanılamayan: {missing}.",
+        "thumb.stopped": "Küçük resim yükleme durduruldu",
         "err.folder_copy_permission": "Orca klasör erişimine izin vermedi. Tam yenileme yapın ve modeli veya önizlemeyi yeniden açın.",
         "err.thumbnail_failed": "Önizleme yüklenemedi: {error}",
         "cat.all": "Tüm kategoriler",
@@ -2319,6 +2382,15 @@ EXTRA_STRINGS = {
         "err.stl_changed": "hesaplamadan sonra bir STL değişti; yerleşimi yeniden hesaplayın"
     },
     "ja": {
+        "err.snapshot_path": "モデル名が Windows キャッシュには長すぎます。名前を短くしてライブラリを更新してください。",
+        "err.snapshot_deep_bulk": "深い階層にあるサムネイルは個別に開いてください。",
+        "err.snapshot_copy": "モデルをプレビューキャッシュにコピーできませんでした。 {code}",
+        "thumb.load_all": "サムネイルを読み込む",
+        "thumb.stop": "読み込みを停止",
+        "thumb.enabled": "サムネイル",
+        "thumb.batch_progress": "サムネイル {done}/{total}",
+        "thumb.batch_done": "確認済み：{done}/{total}。利用不可：{missing}。",
+        "thumb.stopped": "サムネイルの読み込みを停止しました",
         "err.folder_copy_permission": "Orca がフォルダーへのアクセスを拒否しました。完全更新してからモデルまたはプレビューを開き直してください。",
         "err.thumbnail_failed": "プレビューを読み込めませんでした: {error}",
         "cat.all": "すべてのカテゴリ",
@@ -2629,6 +2701,15 @@ EXTRA_STRINGS = {
         "err.stl_changed": "計算後に STL が変わりました。配置を計算し直してください"
     },
     "zh_CN": {
+        "err.snapshot_path": "模型名称超出 Windows 缓存路径限制。请缩短名称并刷新模型库。",
+        "err.snapshot_deep_bulk": "请单独打开此深层目录的缩略图。",
+        "err.snapshot_copy": "无法将模型复制到预览缓存。{code}",
+        "thumb.load_all": "加载缩略图",
+        "thumb.stop": "停止加载",
+        "thumb.enabled": "缩略图",
+        "thumb.batch_progress": "缩略图 {done}/{total}",
+        "thumb.batch_done": "已检查 {done}/{total} 张缩略图，不可用 {missing} 张。",
+        "thumb.stopped": "已停止加载缩略图",
         "err.folder_copy_permission": "Orca 未允许访问此文件夹。请完整刷新，然后重新打开模型或缩略图。",
         "err.thumbnail_failed": "无法加载缩略图：{error}",
         "cat.all": "全部分类",
@@ -3153,7 +3234,7 @@ body button.more{width:calc(100% - 4px);margin:10px 2px 4px;justify-content:flex
 .dialog h2{margin:0 0 8px;font-size:16px}.dialog .body{color:var(--muted);overflow-wrap:anywhere;white-space:pre-line}.dialog .actions{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
 @media(max-width:1000px){body{overflow:auto;display:block}.workspace{grid-template-columns:1fr}.library{max-height:320px}.split{grid-template-columns:1fr}.viewer{height:300px}.printer{display:none}.appbar-actions{margin-left:auto}}
 
-.library-tools{display:flex;gap:6px;margin:6px 12px}.library-tools select{flex:1;min-width:0}.library-tools button{padding:0 8px}.folder-tree{max-height:210px;overflow:auto;margin:6px 12px}.folder-tree summary{color:var(--muted);cursor:pointer}.tree-item{display:flex;width:100%;height:auto;min-height:28px;justify-content:flex-start;background:transparent;border:0;text-align:left;overflow-wrap:anywhere;white-space:normal}.tree-item.on{color:var(--accent);background:var(--accent-soft)}
+.library-tools{display:flex;gap:6px;margin:6px 12px}.library-tools select{flex:1;min-width:0}.thumb-tools{align-items:center;flex-wrap:wrap}.thumb-tools label{cursor:pointer;white-space:nowrap}body.thumbnails-off [data-thumb]{display:none}.library-tools button{padding:0 8px}.folder-tree{max-height:210px;overflow:auto;margin:6px 12px}.folder-tree summary{color:var(--muted);cursor:pointer}.tree-item{display:flex;width:100%;height:auto;min-height:28px;justify-content:flex-start;background:transparent;border:0;text-align:left;overflow-wrap:anywhere;white-space:normal}.tree-item.on{color:var(--accent);background:var(--accent-soft)}
 .thumb{flex:none!important;width:64px;height:58px;padding:2px;overflow:hidden;background:var(--surface-2)}.thumb img{width:100%;height:100%;object-fit:contain}.thumb svg.ic{width:26px;height:26px}.source-actions{display:flex;flex-direction:column;gap:2px}.source-tags{font-size:11px;color:var(--accent);overflow-wrap:anywhere}.list.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));align-content:start;gap:6px}.cards .source{display:flex;flex-direction:column;align-items:stretch;margin:0}.cards .thumb{width:100%;height:100px}.cards .source-actions{flex-direction:row;justify-content:flex-end}.cards .more,.cards .empty{grid-column:1/-1}
 .category-row{display:flex;gap:6px;align-items:center;margin:8px 0}.category-row input[data-catname]{flex:1;min-width:40px}.category-row input[type=checkbox]{width:18px;height:18px}.category-row button{padding:0 7px}.category-dialog{width:min(650px,95vw);max-height:85vh;overflow:auto}.part .thumb{width:60px;height:48px}.view-angles{display:flex;gap:4px;position:absolute;bottom:40px;left:12px;z-index:3}.view-angles button{height:25px;padding:0 7px;font-size:11px}.part-search{margin:8px 12px}.part-search input{width:100%}
 @media(max-width:1000px){.library{max-height:65vh;min-height:360px}.category-row{flex-wrap:wrap}}
@@ -3197,6 +3278,7 @@ body button.more{width:calc(100% - 4px);margin:10px 2px 4px;justify-content:flex
   <div class="chips" id="kindChips"><button class="chip on" data-kind="all" data-i18n="lib.all">All</button><button class="chip" data-kind="new"><span data-i18n="lib.new">New</span><span id="newCount" class="n"></span></button><button class="chip" data-kind="zip">ZIP</button><button class="chip" data-kind="folder" data-i18n="lib.folders">Folders</button><button id="addedChip" class="chip" data-kind="added" data-i18n="lib.added" hidden>Added</button><button id="favoritesChip" class="chip" aria-pressed="false" data-i18n="lib.favorites">Favorites</button><button id="markSeen" class="chip ghost end" data-i18n="lib.mark_seen" hidden>Mark all as seen</button></div>
   <div class="library-tools"><select id="categoryFilter" aria-label="Categories"></select><button id="manageCategories" data-i18n="cat.manage">Categories</button></div>
   <div class="library-tools"><select id="libraryView" data-i18n-title="lib.view"><option value="cards" data-i18n="lib.cards">Cards</option><option value="list" data-i18n="lib.list">List</option></select><button id="fullRefresh" data-i18n="lib.full_refresh">Full refresh</button></div>
+  <div class="library-tools thumb-tools"><button id="loadThumbnails" data-i18n="thumb.load_all">Load thumbnails</button><label><input id="showThumbnails" type="checkbox" checked> <span data-i18n="thumb.enabled">Thumbnails</span></label></div>
   <details class="folder-tree"><summary data-i18n="lib.tree">Folder tree</summary><div id="folderTree"></div></details>
   <div id="archives" class="list"></div>
  </section>
@@ -3317,7 +3399,7 @@ function plateChunk(msg){const v=S.plateView;if(!v||v.plate!==msg.plate||msg.par
 function renderPlateNav(){const n=S.plan&&S.plan.plates?S.plan.plates.length:0;$('plateNav').hidden=!n;if(!n)return;const i=Math.min(S.plateShown||0,n-1);$('plateShowText').textContent=t('view.plate_button',{n:i+1,total:n});$('platePrev').hidden=$('plateNext').hidden=n<2}
 function stepPlate(d){const n=S.plan&&S.plan.plates?S.plan.plates.length:0;if(n)showPlate3d(((S.plateShown||0)+d+n)%n)}
 function setView(view){if(S.view===view)return;S.view=view;invalidatePlan();renderBasket()}
-function updateActions(){const n=inBasket()?S.basket.total:selectedStl().length;$('sendSelected').disabled=S.busy||!n;$('fullRefresh').disabled=S.busy;$('plan').disabled=S.busy||!n;$('planSmart').disabled=S.busy||!n;$('sendPrepare').disabled=S.busy||!(S.plan&&S.plan.exportable);$('nativeArrange').disabled=S.busy||!n;$('toBasket').disabled=S.busy||!selectedStl().length;$('partCount').textContent=inBasket()?String(n):S.parts.length?`${n} / ${S.parts.length}`:'0'}
+function updateActions(){updateThumbnailControls();const n=inBasket()?S.basket.total:selectedStl().length;$('sendSelected').disabled=S.busy||!n;$('fullRefresh').disabled=S.busy;$('plan').disabled=S.busy||!n;$('planSmart').disabled=S.busy||!n;$('sendPrepare').disabled=S.busy||!(S.plan&&S.plan.exportable);$('nativeArrange').disabled=S.busy||!n;$('toBasket').disabled=S.busy||!selectedStl().length;$('partCount').textContent=inBasket()?String(n):S.parts.length?`${n} / ${S.parts.length}`:'0'}
 function scheduleNativeTick(){if(S.nativeTick)return;S.nativeTick=setTimeout(()=>{S.nativeTick=null;send('native_arrange_tick')},700)}
 function stopNativeTicks(){if(S.nativeTick)clearTimeout(S.nativeTick);S.nativeTick=null}
 function requestScan(){if(S.busy)return;S.scanning=true;S.lastScan=Date.now();setBusy(true);status(t('st.scanning'));send('scan')}
@@ -3332,7 +3414,7 @@ const THEME_MODES={parchment:'light',terracotta:'light',sage:'light',blueprint:'
 function applyTheme(name){const h=document.documentElement,mode=THEME_MODES[name];if(mode){h.dataset.ppTheme=name;h.dataset.ppMode=mode}else{delete h.dataset.ppTheme;delete h.dataset.ppMode}
  if(S.mesh)renderMesh();if(S.plan)renderPlan(S.plan)}
 function isDarkUi(){const h=document.documentElement;return h.dataset.ppMode?h.dataset.ppMode==='dark':h.dataset.orcaTheme==='dark'}
-function applyConfig(c){S.config=c||{};$('librarySort').value=S.config.library_sort||'newest';$('libraryView').value=S.config.library_view||'cards';$('orcaOrient').checked=!!S.config.orca_orient;$('checkOnOpen').checked=S.config.check_on_open!==false;$('recursive').checked=S.config.recursive!==false;$('gpuPreview').checked=S.config.gpu_preview!==false;const types=S.config.model_types||['stl','step','3mf','obj','amf','ply'];for(const [k,id] of [['stl','modelStl'],['step','modelStep'],['3mf','model3mf'],['obj','modelObj'],['amf','modelAmf'],['ply','modelPly']]){$(id).checked=types.includes(k);$(id).parentElement.classList.toggle('on',types.includes(k))}if(S.config.margin_mm!=null)$('margin').value=S.config.margin_mm;$('language').value=S.config.language||'auto';$('theme').value=THEME_MODES[S.config.theme]?S.config.theme:'orca';applyTheme($('theme').value);setMode(S.config.arrange_mode||'own',false);renderFolders()}
+function applyConfig(c){S.config=c||{};applyThumbnailSetting();$('librarySort').value=S.config.library_sort||'newest';$('libraryView').value=S.config.library_view||'cards';$('orcaOrient').checked=!!S.config.orca_orient;$('checkOnOpen').checked=S.config.check_on_open!==false;$('recursive').checked=S.config.recursive!==false;$('gpuPreview').checked=S.config.gpu_preview!==false;const types=S.config.model_types||['stl','step','3mf','obj','amf','ply'];for(const [k,id] of [['stl','modelStl'],['step','modelStep'],['3mf','model3mf'],['obj','modelObj'],['amf','modelAmf'],['ply','modelPly']]){$(id).checked=types.includes(k);$(id).parentElement.classList.toggle('on',types.includes(k))}if(S.config.margin_mm!=null)$('margin').value=S.config.margin_mm;$('language').value=S.config.language||'auto';$('theme').value=THEME_MODES[S.config.theme]?S.config.theme:'orca';applyTheme($('theme').value);setMode(S.config.arrange_mode||'own',false);renderFolders()}
 function when(sec){const d=new Date(sec*1000),hm=d.toLocaleTimeString(locale(),{hour:'2-digit',minute:'2-digit'});return d.toDateString()===new Date().toDateString()?hm:d.toLocaleDateString(locale(),{day:'numeric',month:'short'})+' '+hm}
 function folderMeta(f){if(!f||f.checked==null)return esc(t('folders.never'));if(f.missing)return `<span class="warn">${esc(t('folders.missing'))}</span>`;if(f.unreadable)return `<span class="warn">${esc(t('folders.unreadable'))}</span>`;const out=[esc(t('folders.stats',{sources:plural('folders.sources',f.sources||0),time:when(f.checked)}))];if(f.new)out.push(`<b>${esc(t('folders.new',{n:f.new}))}</b>`);if(f.other)out.push(esc(t('folders.other',{n:f.other})));if(f.empty)out.push(esc(t('folders.empty',{n:f.empty})));if(f.skipped)out.push(`<span class="warn">${esc(t('folders.skipped',{n:f.skipped}))}</span>`);if(f.truncated)out.push(`<span class="warn">${esc(t('folders.truncated',{n:f.truncated}))}</span>`);return out.join(' · ')}
 function renderFolders(){const folders=S.config.folders||[],info=p=>S.folders.find(f=>f.path===p&&f.origin==='watched'),added=S.folders.find(f=>f.origin==='added');let html=folders.length?folders.map(p=>`<div class="folder">${icon('folder')}<div class="p">${esc(p)}<div class="fm">${folderMeta(info(p))}</div></div><button class="icon ghost" title="${esc(t('folders.remove'))}" data-remove="${esc(p)}">${icon('x')}</button></div>`).join(''):`<div class="muted">${esc(t('folders.none'))}</div>`;if(added)html+=`<div class="folder added">${icon('plus')}<div class="p">${esc(t('folders.added'))}<div class="fm">${folderMeta(added)} · ${esc(t('folders.added_note'))}</div></div></div>`;$('folderList').innerHTML=html;document.querySelectorAll('[data-remove]').forEach(b=>b.onclick=()=>{if(S.busy)return;S.scanning=true;setBusy(true);send('remove_folder',{path:b.dataset.remove})})}
@@ -3343,7 +3425,7 @@ function setProfile(p){S.profile=p||null;if(!p||p.error){$('printer').innerHTML=
 
 /* library */
 function kindClass(kind,added){return added?'k-added':kind==='zip'?'k-zip':'k-folder'}
-function sourceRow(a){const badges=a.type_counts?Object.entries(a.type_counts).map(([k,v])=>`<span class="pill">${esc(k)} ${v}</span>`).join(''):`<span class="pill">${esc(t('src.unopened'))}</span>`;return `<div class="source ${S.selected===a.path?'on':''} ${a.likely===false?'other':''}" data-path="${esc(a.path)}" data-kind="${esc(a.kind)}">${thumbMarkup('source:'+a.path+':'+a.fingerprint,{type:'thumbnail_source',path:a.path},a.thumbnail_allowed)}<div class="t"><div class="n">${esc(a.name)}</div><div class="source-tags">${esc(categoryNames(a).join(' · '))}</div><div class="m">${a.new?`<span class="pill accent">${esc(t('src.new'))}</span>`:''}${a.added?`<span class="pill">${esc(t('src.added'))}</span>`:''}${badges}<span class="pill">${esc(a.size)}</span>${a.warning?`<span class="pill warn">${esc(a.warning)}</span>`:''}</div></div><div class="source-actions"><button class="icon ghost" data-category="${esc(a.path)}" title="${esc(t('cat.assign'))}">${icon('folder')}</button><button class="icon ghost" data-reveal="${esc(a.path)}" title="${esc(t('lib.reveal'))}">${icon('target')}</button><button class="icon ghost favorite" data-favorite="${esc(a.path)}" aria-pressed="${!!a.favorite}" aria-label="${esc(t(a.favorite?'src.favorite_remove':'src.favorite_add'))}" title="${esc(t(a.favorite?'src.favorite_remove':'src.favorite_add'))}">${icon('star')}</button></div></div>`}
+function sourceRow(a){const badges=a.type_counts?Object.entries(a.type_counts).map(([k,v])=>`<span class="pill">${esc(k)} ${v}</span>`).join(''):`<span class="pill">${esc(t('src.unopened'))}</span>`;return `<div class="source ${S.selected===a.path?'on':''} ${a.likely===false?'other':''}" data-path="${esc(a.path)}" data-kind="${esc(a.kind)}">${thumbMarkup(sourceThumbKey(a),{type:'thumbnail_source',path:a.path})}<div class="t"><div class="n">${esc(a.name)}</div><div class="source-tags">${esc(categoryNames(a).join(' · '))}</div><div class="m">${a.new?`<span class="pill accent">${esc(t('src.new'))}</span>`:''}${a.added?`<span class="pill">${esc(t('src.added'))}</span>`:''}${badges}<span class="pill">${esc(a.size)}</span>${a.warning?`<span class="pill warn">${esc(a.warning)}</span>`:''}</div></div><div class="source-actions"><button class="icon ghost" data-category="${esc(a.path)}" title="${esc(t('cat.assign'))}">${icon('folder')}</button><button class="icon ghost" data-reveal="${esc(a.path)}" title="${esc(t('lib.reveal'))}">${icon('target')}</button><button class="icon ghost favorite" data-favorite="${esc(a.path)}" aria-pressed="${!!a.favorite}" aria-label="${esc(t(a.favorite?'src.favorite_remove':'src.favorite_add'))}" title="${esc(t(a.favorite?'src.favorite_remove':'src.favorite_add'))}">${icon('star')}</button></div></div>`}
 // The folder switch: every watched folder and PlatePilot's own folder of added files, when there are two or more.
 function renderRoots(){const roots=(S.folders||[]).filter(f=>f.path),sel=$('rootFilter');if(S.root&&!roots.some(f=>f.path===S.root))S.root='';
  $('rootBar').hidden=roots.length<2;if(roots.length<2)return;const n=p=>S.archives.filter(x=>x.root===p&&x.likely!==false).length,base=p=>p.replace(/[\\/]+$/,'').split(/[\\/]/).pop()||p;
@@ -3367,7 +3449,7 @@ function renderArchives(){const q=$('filter').value.trim().toLowerCase();renderR
 function clearSource(note){S.selected=null;S.parts=[];S.plan=null;S.mesh=null;S.previewIndex=-1;renderSourceHead();renderParts(note);renderPlan(null);drawEmptyView()}
 function renderSourceHead(){if(!S.selected){$('sourceHead').innerHTML=`<div class="glyph">${icon('cube')}</div><div class="grow"><h2>${esc(t('src.choose'))}</h2><div class="sub">${esc(t('src.choose_note'))}</div></div>`;return}const stl=S.parts.filter(p=>p.filetype==='stl').length;const action=S.selectedAdded?`<button id="deleteSelected" class="ghost" title="${esc(t('src.delete_tip'))}">${icon('x')}${esc(t('src.delete'))}</button>`:`<button id="hideSelected" class="ghost" title="${esc(t('src.hide_tip'))}">${icon('eye-off')}${esc(t('src.hide'))}</button>`;$('sourceHead').innerHTML=`<div class="glyph ${kindClass(S.selectedKind,S.selectedAdded)}">${icon(S.selectedKind==='zip'?'zip':'models')}</div><div class="grow"><h2>${esc(S.selectedName)}</h2><div class="sub">${esc(t('src.summary',{n:S.parts.length,stl,path:S.selected}))}</div></div>${action}`;if(S.selectedAdded)$('deleteSelected').onclick=()=>ask(t('delete.title'),t('delete.body',{name:S.selectedName}),'delete',{path:S.selected},t('src.delete'));else $('hideSelected').onclick=()=>send('hide_source',{path:S.selected})}
 function partMeta(p){if(Array.isArray(p.dims)&&p.dims.length===3&&['stl','3mf','obj','ply'].includes(p.filetype))return esc(t('parts.meta',{dims:p.dims.map(v=>fmt(v)).join(' × '),facets:Number(p.facets||0).toLocaleString(locale())}));return esc(t('parts.catalog_only',{type:(p.filetype||'model').toUpperCase()}))}
-function renderParts(note){if(!S.parts.length){$('parts').innerHTML=`<div class="empty">${icon('cube')}<div>${esc(note||(S.selected?t('parts.no_files'):t('parts.placeholder')))}</div></div>`;updateActions();return}$('parts').innerHTML=S.parts.map((p,i)=>{if(!p.name.toLowerCase().includes($('partFilter').value.trim().toLowerCase()))return '';const usable=meshPart(p);return `<div class="part ${usable?'':p.open_in_orca?'ext':'off'} ${S.previewIndex===i?'on':''}" data-index="${i}">${usable?thumbMarkup('part:'+S.selected+':'+S.partsToken+':'+i,{type:'thumbnail_part',source:S.selected,index:i,token:S.partsToken},true):''}<input class="check" type="checkbox" data-check="${i}" ${p.included?'checked':''} ${usable?'':'disabled'}><div class="t"><div class="n">${esc(p.name)}</div><div class="m">${partMeta(p)}${p.warning?` · <span class="warn">${esc(p.warning)}</span>`:''}${p.turned!=null?` · <span class="tip">${esc(t('orient.turned',{pct:p.turned}))}</span>`:p.advice?` · <span class="tip">${esc(t('orient.advice',{pct:p.advice.pct}))}</span>`:''}</div></div>${p.advice&&usable?`<button class="small" data-turn="${i}" data-on="${p.turned==null?1:0}">${esc(t(p.turned==null?'btn.turn':'btn.unturn'))}</button>`:''}${p.open_in_orca?`<button class="small" data-orca="${i}">${esc(t('btn.open_in_orca'))}</button>`:''}</div>`}).join('');
+function renderParts(note){if(!S.parts.length){$('parts').innerHTML=`<div class="empty">${icon('cube')}<div>${esc(note||(S.selected?t('parts.no_files'):t('parts.placeholder')))}</div></div>`;updateActions();return}$('parts').innerHTML=S.parts.map((p,i)=>{if(!p.name.toLowerCase().includes($('partFilter').value.trim().toLowerCase()))return '';const usable=meshPart(p);return `<div class="part ${usable?'':p.open_in_orca?'ext':'off'} ${S.previewIndex===i?'on':''}" data-index="${i}">${usable?thumbMarkup('part:'+S.selected+':'+S.partsToken+':'+i,{type:'thumbnail_part',source:S.selected,index:i,token:S.partsToken}):''}<input class="check" type="checkbox" data-check="${i}" ${p.included?'checked':''} ${usable?'':'disabled'}><div class="t"><div class="n">${esc(p.name)}</div><div class="m">${partMeta(p)}${p.warning?` · <span class="warn">${esc(p.warning)}</span>`:''}${p.turned!=null?` · <span class="tip">${esc(t('orient.turned',{pct:p.turned}))}</span>`:p.advice?` · <span class="tip">${esc(t('orient.advice',{pct:p.advice.pct}))}</span>`:''}</div></div>${p.advice&&usable?`<button class="small" data-turn="${i}" data-on="${p.turned==null?1:0}">${esc(t(p.turned==null?'btn.turn':'btn.unturn'))}</button>`:''}${p.open_in_orca?`<button class="small" data-orca="${i}">${esc(t('btn.open_in_orca'))}</button>`:''}</div>`}).join('');
  document.querySelectorAll('[data-orca]').forEach(el=>el.onclick=e=>{e.stopPropagation();if(!S.busy)send('open_in_orca',{index:Number(el.dataset.orca)})});
  document.querySelectorAll('[data-turn]').forEach(el=>el.onclick=e=>{e.stopPropagation();if(!S.busy)send('turn_part',{index:Number(el.dataset.turn),on:el.dataset.on==='1'})});
  renderOrientBar();document.querySelectorAll('[data-check]').forEach(el=>{el.onclick=e=>e.stopPropagation();el.onchange=()=>{S.parts[Number(el.dataset.check)].included=el.checked;invalidatePlan();updateActions()}});document.querySelectorAll('.part:not(.off):not(.ext)').forEach(el=>el.onclick=()=>{S.previewIndex=Number(el.dataset.index);S.previewMember=null;S.plateView=null;document.querySelectorAll('.part').forEach(x=>x.classList.toggle('on',x===el));send('preview_part',{index:S.previewIndex,max_facets:previewBudget()})});updateActions();observeThumbs()}
@@ -3530,18 +3612,51 @@ function renderTree(){const parent=p=>p.replace(/[\\/]+$/,'').replace(/[\\/][^\\
  const paths=Array.from(folders.keys()).sort((a,b)=>a.localeCompare(b,locale(),{numeric:true}));let html=`<button class="tree-item${S.treePath?'':' on'}" data-scope="">${esc(t('lib.all_folders'))}</button>`;
  for(const p of paths){const root=folders.get(p),depth=Math.max(0,p.replaceAll('\\','/').slice((root||'').length).split('/').filter(Boolean).length);html+=`<button class="tree-item${S.treePath===p?' on':''}" style="padding-left:${10+depth*12}px" data-scope="${esc(p)}" title="${esc(p)}">${icon('folder')}${esc(p===root?p:base(p))}</button>`;for(const a of S.archives.filter(a=>a.kind==='zip'&&parent(a.path)===p))html+=`<button class="tree-item" style="padding-left:${22+depth*12}px" data-treezip="${esc(a.path)}">${icon('zip')}${esc(a.name)}</button>`}
  $('folderTree').innerHTML=html;document.querySelectorAll('[data-scope]').forEach(b=>b.onclick=()=>{S.treePath=b.dataset.scope;renderArchives()});document.querySelectorAll('[data-treezip]').forEach(b=>b.onclick=()=>{if(!S.busy){setBusy(true);send('open_model',{path:b.dataset.treezip,kind:'zip'})}})}
-// Only visible thumbnails enter a serial queue. Thumbnails for external sources require an explicit preview click.
-const thumbnails=new Map(),thumbQueue=[];let thumbActive=null,thumbObserver=null;
-function thumbMarkup(key,request,allowed){return `<button class="thumb" data-thumb="${esc(key)}" data-request="${esc(JSON.stringify(request))}" data-auto="${allowed?'1':'0'}" title="${esc(t('thumb.load'))}"><img alt="" hidden><svg class="ic"><use href="#i-cube"/></svg></button>`}
-function thumbSend(){
- if(thumbActive||!thumbQueue.length||S.busy)return;
- thumbActive=thumbQueue.shift();
- try{send(thumbActive.type,thumbActive)}catch(_){
-  thumbActive=null;
-  thumbSend();
+// Render one thumbnail at a time. Manual clicks take priority over a batch.
+const thumbnails=new Map(),thumbQueue=[];
+let thumbActive=null,thumbObserver=null,thumbBatch=null,thumbBytes=0;
+const sourceThumbKey=a=>'source:'+a.path+':'+a.fingerprint;
+const thumbnailsEnabled=()=>S.config.thumbnails_enabled!==false;
+function thumbMarkup(key,request){return `<button class="thumb" data-thumb="${esc(key)}" data-request="${esc(JSON.stringify(request))}" title="${esc(t('thumb.load'))}"><img alt="" hidden><svg class="ic"><use href="#i-cube"/></svg></button>`}
+function updateThumbnailControls(){
+ const button=$('loadThumbnails');
+ button.disabled=!thumbnailsEnabled()||(!thumbBatch&&(S.busy||!S.archives.length));
+ button.textContent=t(thumbBatch?'thumb.stop':'thumb.load_all');
+}
+function applyThumbnailSetting(){
+ const enabled=thumbnailsEnabled();
+ $('showThumbnails').checked=enabled;
+ $('showThumbnails').disabled=false;
+ document.body.classList.toggle('thumbnails-off',!enabled);
+ if(!enabled){
+  if(thumbObserver)thumbObserver.disconnect();
+  thumbQueue.length=0;
+  thumbBatch=null;
+  thumbnails.clear();
+  thumbBytes=0;
+  document.querySelectorAll('[data-thumb]').forEach(item=>applyThumb(item,''));
  }
+ updateThumbnailControls();
+ if(enabled)observeThumbs();
+}
+function thumbSend(){
+ if(thumbActive||S.busy||!thumbnailsEnabled())return;
+ let request;
+ const manual=thumbQueue.findIndex(request=>request.manual);
+ if(manual>=0)request=thumbQueue.splice(manual,1)[0];
+ else if(thumbBatch?.requests.length){
+  request=thumbBatch.requests.shift();
+  request.job=thumbBatch;
+ }else if(thumbQueue.length)request=thumbQueue.shift();
+ if(!request)return;
+ thumbActive=request;
+ try {
+  const {job,...message}=request;
+  send(request.type,message);
+ }catch(_){setTimeout(()=>receiveThumb({key:request.key,uri:''}),0);}
 }
 function queueThumb(element,manual=false){
+ if(!thumbnailsEnabled())return;
  const key=element.dataset.thumb;
  if(thumbnails.get(key)){
   applyThumb(element,thumbnails.get(key));
@@ -3555,12 +3670,78 @@ function queueThumb(element,manual=false){
   thumbQueue.splice(pending,1);
  }
  const request={...JSON.parse(element.dataset.request),key,manual};
- if(manual)thumbQueue.unshift(request);else thumbQueue.push(request);
+ thumbQueue.push(request);
  thumbSend();
 }
-function applyThumb(element,uri){const img=element.querySelector('img'),svg=element.querySelector('svg');if(uri){img.src=uri;img.hidden=false;svg.style.display='none'}else{img.hidden=true;svg.style.display='';element.title=t('thumb.load')}}
-function observeThumbs(){if(thumbObserver)thumbObserver.disconnect();thumbObserver=new IntersectionObserver(entries=>entries.forEach(e=>{if(e.isIntersecting)queueThumb(e.target)}));document.querySelectorAll('[data-thumb]').forEach(e=>{e.onclick=event=>{event.stopPropagation();queueThumb(e,true)};if(thumbnails.has(e.dataset.thumb))applyThumb(e,thumbnails.get(e.dataset.thumb));else thumbObserver.observe(e)})}
-function receiveThumb(msg){if(msg.error)status(msg.error,'warn');thumbnails.set(msg.key,msg.uri||'');while(thumbnails.size>512)thumbnails.delete(thumbnails.keys().next().value);document.querySelectorAll('[data-thumb]').forEach(e=>{if(e.dataset.thumb===msg.key)applyThumb(e,msg.uri)});if(thumbActive?.key===msg.key){thumbActive=null;thumbSend()}}
+function applyThumb(element,uri){
+ const img=element.querySelector('img'),svg=element.querySelector('svg');
+ if(uri){img.src=uri;img.hidden=false;svg.style.display='none'}
+ else{img.removeAttribute('src');img.hidden=true;svg.style.display='';element.title=t('thumb.load')}
+}
+function observeThumbs(){
+ if(thumbObserver)thumbObserver.disconnect();
+ if(!thumbnailsEnabled())return;
+ thumbObserver=new IntersectionObserver(entries=>entries.forEach(e=>{if(e.isIntersecting)queueThumb(e.target)}));
+ document.querySelectorAll('[data-thumb]').forEach(e=>{
+  e.onclick=event=>{event.stopPropagation();queueThumb(e,true)};
+  if(thumbnails.has(e.dataset.thumb))applyThumb(e,thumbnails.get(e.dataset.thumb));else thumbObserver.observe(e);
+ });
+}
+function rememberThumb(key,uri){
+ thumbBytes-=(thumbnails.get(key)||'').length;
+ thumbnails.delete(key);
+ thumbnails.set(key,uri);
+ thumbBytes+=uri.length;
+ while(thumbnails.size>512||thumbBytes>24*1024*1024){
+  const oldest=thumbnails.keys().next().value;
+  thumbBytes-=thumbnails.get(oldest).length;
+  thumbnails.delete(oldest);
+ }
+}
+function receiveThumb(msg){
+ const request=thumbActive?.key===msg.key?thumbActive:null;
+ if(request)thumbActive=null;
+ if(thumbnailsEnabled()){
+  const uri=msg.uri||'';
+  rememberThumb(msg.key,uri);
+  document.querySelectorAll('[data-thumb]').forEach(e=>{if(e.dataset.thumb===msg.key)applyThumb(e,uri)});
+  if(request?.job&&request.job===thumbBatch){
+   thumbBatch.done++;
+   if(!uri)thumbBatch.missing++;
+   const {done,total,missing}=thumbBatch;
+   status(t(done===total?'thumb.batch_done':'thumb.batch_progress',{done,total,missing}),done===total&&missing?'warn':'info');
+   if(done===total){thumbBatch=null;updateThumbnailControls()}
+  }else if(msg.error&&!request?.job){status(msg.error,'warn')}
+ }
+ setTimeout(thumbSend,0);
+}
+$('showThumbnails').onchange=()=>{
+ const enabled=$('showThumbnails').checked;
+ // Stop immediately, but wait for Orca to acknowledge enabling before asking for covers.
+ if(!enabled){
+  S.config.thumbnails_enabled=false;
+  applyThumbnailSetting();
+ }
+ $('showThumbnails').disabled=true;
+ send('set_thumbnails',{enabled});
+};
+$('loadThumbnails').onclick=()=>{
+ if(thumbBatch){
+  thumbBatch=null;
+  updateThumbnailControls();
+  status(t('thumb.stopped'));
+  return;
+ }
+ const eligible=S.archives.filter(a=>a.likely!==false&&(!a.type_counts||
+  ['STL','3MF','OBJ','PLY'].some(format=>a.type_counts[format])));
+ const requests=eligible.filter(a=>!thumbnails.get(sourceThumbKey(a)))
+  .map(a=>({type:'thumbnail_source',path:a.path,key:sourceThumbKey(a),manual:true,bulk:true}));
+ if(!requests.length){status(t('thumb.batch_done',{done:eligible.length,total:eligible.length,missing:0}),'ok');return}
+ thumbBatch={requests,total:eligible.length,done:eligible.length-requests.length,missing:0};
+ updateThumbnailControls();
+ status(t('thumb.batch_progress',thumbBatch));
+ thumbSend();
+};
 function bindLibraryActions(){document.querySelectorAll('[data-category]').forEach(b=>b.onclick=e=>{e.stopPropagation();openCategories(b.dataset.category)});document.querySelectorAll('[data-reveal]').forEach(b=>b.onclick=e=>{e.stopPropagation();send('reveal_source',{path:b.dataset.reveal})});observeThumbs()}
 $('manageCategories').onclick=()=>openCategories();$('categoryClose').onclick=()=>$('categoryDialog').hidden=true;$('createCategory').onclick=()=>{send('category',{action:'create',name:$('categoryName').value});$('categoryName').value=''};
 $('saveCategories').onclick=()=>{send('category',{action:'assign',path:S.editCategoryPath,categories:Array.from(S.categoryDraft)});$('categoryDialog').hidden=true};
@@ -3580,7 +3761,7 @@ orca.onMessage(msg=>{const k=msg.type;
  else if(k==='config'){applyConfig(msg.config||{})}
  else if(k==='profile'){setProfile(msg.profile)}
  else if(k==='thumbnail'){receiveThumb(msg)}
- else if(k==='archives'){S.categories=msg.categories||[];S.archives=msg.archives||[];S.folders=msg.folders||[];renderArchives();renderFolders();if(S.scanning){S.scanning=false;if(!S.importing)setBusy(false);const n=S.archives.filter(a=>a.new).length,sources=plural('folders.sources',S.archives.filter(a=>a.likely!==false).length);if(!S.archives.length&&!S.folders.length)status(t('st.choose_folder'));else status(n?t('st.scanned_new',{sources,n}):t('st.scanned',{sources}),'ok')}}
+ else if(k==='archives'){if(S.scanning){for(const [key,uri] of thumbnails)if(!uri)thumbnails.delete(key)}S.categories=msg.categories||[];S.archives=msg.archives||[];S.folders=msg.folders||[];renderArchives();renderFolders();updateThumbnailControls();if(S.scanning){S.scanning=false;if(!S.importing)setBusy(false);const n=S.archives.filter(a=>a.new).length,sources=plural('folders.sources',S.archives.filter(a=>a.likely!==false).length);if(!S.archives.length&&!S.folders.length)status(t('st.choose_folder'));else status(n?t('st.scanned_new',{sources,n}):t('st.scanned',{sources}),'ok')}}
  else if(k==='folder_selected'){if(msg.path)$('folder').value=msg.path}
  else if(k==='folder_list'){S.config.folders=msg.folders||[];renderFolders();renderArchives()}
  else if(k==='basket'){const grew=msg.total>(S.basket.total||0);S.basket=msg;if(inBasket())invalidatePlan();renderBasket();if(grew&&!inBasket())status(t('basket.added',{n:msg.total}),'info')}
@@ -4393,28 +4574,44 @@ def _ply_to_stl(raw):
 
 
 def _thumbnail_svg(raw):
-    """Small meshes whole, large meshes sampled; thumbnail geometry never reaches export."""
-    triangles, _ = _sample_triangles(raw, 700)
+    """Render a solid mesh, using the same full-mesh simplifier as the interactive preview."""
+    limit = 1800
+    encoded = _binary_stl_info(raw, include_preview=True, max_facets=limit)["vertices"]
+    if not encoded:
+        return ""
     faces = []
-    for t in triangles:
-        points = [t[i:i+3] for i in (0,3,6)]
-        if not all(math.isfinite(v) for p in points for v in p):
+    for triangle in struct.iter_unpack("<9f", base64.b64decode(encoded)):
+        points = [triangle[i:i + 3] for i in (0, 3, 6)]
+        if not all(math.isfinite(v) for point in points for v in point):
             continue
-        projected = [(.866*(x-y), .5*(x+y)-z, x+y+z) for x,y,z in points]
-        faces.append((sum(p[2] for p in projected), projected))
+        a, b, c = points
+        u = [b[i] - a[i] for i in range(3)]
+        v = [c[i] - a[i] for i in range(3)]
+        nx = u[1] * v[2] - u[2] * v[1]
+        ny = u[2] * v[0] - u[0] * v[2]
+        nz = u[0] * v[1] - u[1] * v[0]
+        normal_length = math.sqrt(nx * nx + ny * ny + nz * nz)
+        if normal_length == 0:
+            continue
+        facing = 1 if nx + ny + nz >= 0 else -1
+        light = facing * (0.25 * nx + 0.15 * ny + 0.95 * nz) / normal_length
+        shade = 103 + int(84 * max(0.0, min(1.0, light)))
+        projected = [(.866 * (x - y), .5 * (x + y) - z, x + y + z) for x, y, z in points]
+        faces.append((sum(point[2] for point in projected), projected, shade))
     if not faces:
-        return ''
-    lo = [min(p[k] for _,face in faces for p in face) for k in range(2)]
-    hi = [max(p[k] for _,face in faces for p in face) for k in range(2)]
-    scale = min(140/max(hi[0]-lo[0],.001),100/max(hi[1]-lo[1],.001))
-    polygons=[]
-    for _,face in sorted(faces):
-        coords=' '.join(f'{80+(p[0]-(lo[0]+hi[0])/2)*scale:.2f},{60+(p[1]-(lo[1]+hi[1])/2)*scale:.2f}' for p in face)
-        a,b,c=face
-        shade=135 if (b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])>0 else 175
-        polygons.append(f'<polygon points="{coords}" fill="rgb(45,{shade},{shade-8})" stroke="rgb(40,{shade-12},{shade-20})" stroke-width=".35"/>')
-    svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120">'+''.join(polygons)+'</svg>'
-    return 'data:image/svg+xml;base64,'+base64.b64encode(svg.encode('utf-8')).decode('ascii')
+        return ""
+    lo = [min(point[k] for _, face, _ in faces for point in face) for k in range(2)]
+    hi = [max(point[k] for _, face, _ in faces for point in face) for k in range(2)]
+    scale = min(140 / max(hi[0] - lo[0], .001), 100 / max(hi[1] - lo[1], .001))
+    center_x, center_y = ((lo[k] + hi[k]) / 2 for k in range(2))
+    polygons = []
+    for _, face, shade in sorted(faces, key=lambda face: face[0]):
+        coords = " ".join(f"{80 + (point[0] - center_x) * scale:.2f},{60 + (point[1] - center_y) * scale:.2f}"
+                          for point in face)
+        color = f"rgb({shade // 3},{shade},{shade - 8})"
+        polygons.append(f'<polygon points="{coords}" fill="{color}" stroke="{color}" stroke-width=".28"/>')
+    svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120">' + "".join(polygons) + "</svg>"
+    return "data:image/svg+xml;base64," + base64.b64encode(svg.encode("utf-8")).decode("ascii")
 
 
 def _embedded_thumbnail(raw):
@@ -4611,13 +4808,38 @@ def _unique_path(folder, name):
     return candidate
 
 
-def _snapshot_folder(source, names, cache_root, keep=(), label="", watch_root=None, denied=None):
+def _short_copy_location(root, source, names, cache_root):
+    """Keep the Windows staging path within the application's Win32 limit.
+
+    Start at the watched root. If its staging tree would be too deep, choose
+    the first closer ancestor that fits, so sibling models can reuse the grant.
+    """
+    relative = os.path.relpath(source, root)
+    branch = () if relative == "." else tuple(relative.split(os.sep))
+    for level in range(len(branch) + 1):
+        copy_root = os.path.join(root, *branch[:level]) if level else root
+        prefix = branch[level:]
+        digest = hashlib.sha256(_folder_key(copy_root).encode("utf-8")).hexdigest()
+        staging = os.path.join(cache_root, "s" + digest[:10])
+        folder = os.path.join(staging, *prefix)
+        if os.name != "nt" or (
+            _win_path_units(folder) < 248
+            and all(_win_path_units(os.path.join(folder, name)) < 260 for name in (*names, "manifest.json"))
+        ):
+            return copy_root, prefix, staging
+    raise ValueError(_t("err.snapshot_path"))
+
+
+def _win_path_units(path):
+    return len(path) + sum(ord(character) > 0xFFFF for character in path)
+
+
+def _snapshot_folder(source, names, cache_root, keep=(), label="", watch_root=None, denied=None,
+                     bulk=False, copied_roots=None):
     """Cache only the chosen files, with one stable copy operation per watched root."""
     watch_root = watch_root or source
     if not _safe_archive_path(source, watch_root):
         raise ValueError(_t("err.folder_outside"))
-    relative = os.path.relpath(source, watch_root)
-    branch = () if relative == "." else tuple(relative.split(os.sep))
     wanted = {}
     for name in names:
         original = os.path.join(source, name)
@@ -4630,7 +4852,9 @@ def _snapshot_folder(source, names, cache_root, keep=(), label="", watch_root=No
     if sum(size for size, _ in wanted.values()) > MAX_TOTAL_STL_BYTES:
         raise ValueError(_t("err.total_folder", mb=MAX_TOTAL_STL_BYTES // (1024 * 1024)))
     key = json.dumps([_folder_key(source), label, sorted(wanted.items())], ensure_ascii=False)
-    target = os.path.join(cache_root, "pp-" + hashlib.sha256(key.encode("utf-8")).hexdigest()[:24])
+    target = os.path.join(cache_root, "pp-" + hashlib.sha256(key.encode("utf-8")).hexdigest()[:16])
+    if os.name == "nt" and any(_win_path_units(os.path.join(target, name)) >= 260 for name in (*wanted, "manifest.json")):
+        raise ValueError(_t("err.snapshot_path"))
     manifest_path = os.path.join(target, "manifest.json")
     try:
         with open(manifest_path, encoding="utf-8") as stream:
@@ -4638,13 +4862,14 @@ def _snapshot_folder(source, names, cache_root, keep=(), label="", watch_root=No
     except (OSError, ValueError):
         current = None
     if current != wanted or not all(os.path.isfile(os.path.join(target, name)) for name in wanted):
-        # Both audited paths are stable per root. Orca remembers the permission for
-        # copytree and its standard-library file reads; the filter reads metadata only.
-        staging = os.path.join(cache_root, "pending-" + hashlib.sha256(
-            _folder_key(watch_root).encode("utf-8")).hexdigest()[:24])
-        allowed = {os.path.normcase(os.path.join(watch_root, *branch[:i])): {part}
+        copy_root, branch, staging = _short_copy_location(watch_root, source, wanted, cache_root)
+        copy_key = _folder_key(copy_root)
+        if bulk and copy_key != _folder_key(watch_root):
+            raise ValueError(_t("err.snapshot_deep_bulk"))
+        # A stable audited pair permits later operations on the same ancestor.
+        allowed = {os.path.normcase(os.path.join(copy_root, *branch[:i])): {part}
                    for i, part in enumerate(branch)}
-        allowed[os.path.normcase(os.path.join(watch_root, *branch))] = set(wanted)
+        allowed[os.path.normcase(os.path.join(copy_root, *branch))] = set(wanted)
 
         def ignore(folder, entries):
             permitted = allowed.get(os.path.normcase(folder), set())
@@ -4658,14 +4883,22 @@ def _snapshot_folder(source, names, cache_root, keep=(), label="", watch_root=No
         shutil.rmtree(staging, ignore_errors=True)
         try:
             if wanted:
-                if denied is not None and _folder_key(watch_root) in denied:
+                if denied is not None and copy_key in denied:
                     raise PermissionError(_t("err.folder_copy_permission"))
                 try:
-                    shutil.copytree(watch_root, staging, symlinks=True, ignore=ignore, copy_function=shutil.copyfile)
+                    shutil.copytree(copy_root, staging, symlinks=True, ignore=ignore, copy_function=shutil.copyfile)
                 except PermissionError:
                     if denied is not None:
-                        denied.add(_folder_key(watch_root))
+                        denied.add(copy_key)
                     raise PermissionError(_t("err.folder_copy_permission")) from None
+                except shutil.Error as exc:
+                    details = exc.args[0] if exc.args else []
+                    if isinstance(details, list):
+                        code = next((match[0] for entry in details if len(entry) == 3
+                                     and (match := re.search(r"\[(?:WinError|Errno) \d+\]", str(entry[2])))), "")
+                    else:
+                        code = ""
+                    raise OSError(_t("err.snapshot_copy", code=code).rstrip()) from None
                 copied = os.path.join(staging, *branch)
                 for name, (size, mtime) in wanted.items():
                     original = os.path.join(source, name)
@@ -4683,11 +4916,13 @@ def _snapshot_folder(source, names, cache_root, keep=(), label="", watch_root=No
             if os.path.isdir(target):
                 shutil.rmtree(target)
             os.replace(copied, target)
+            if wanted and copied_roots is not None and copy_key == _folder_key(watch_root):
+                copied_roots.add(copy_key)
         finally:
             shutil.rmtree(staging, ignore_errors=True)
     os.utime(manifest_path)
     copies = [(os.path.join(cache_root, name), os.path.join(cache_root, name, "manifest.json"))
-              for name in os.listdir(cache_root) if re.fullmatch(r"(?:pp-[0-9a-f]{24}|[0-9a-f]{12})", name)]
+              for name in os.listdir(cache_root) if re.fullmatch(r"(?:pp-(?:[0-9a-f]{16}|[0-9a-f]{24})|[0-9a-f]{12})", name)]
     copies = sorted((item for item in copies if os.path.isfile(item[1])),
                     key=lambda item: os.path.getmtime(item[1]), reverse=True)
     protected = {_folder_key(item) for item in (*keep, target)}
@@ -5943,6 +6178,7 @@ class PlatePilotPage(orca.pages.PagesPluginCapabilityBase):
         config.pop("tree_read_roots", None)
         config["check_on_open"] = bool(config.get("check_on_open", True))
         config["gpu_preview"] = bool(config.get("gpu_preview", True))
+        config["thumbnails_enabled"] = config.get("thumbnails_enabled") is not False
         config["orca_orient"] = bool(config.get("orca_orient", False))
         if config.get("language") not in ("auto",) + LANGUAGES:
             config["language"] = "auto"
@@ -6064,7 +6300,7 @@ class PlatePilotPage(orca.pages.PagesPluginCapabilityBase):
 
     def _thumbnail_cache(self, key, create):
         folder = self._storage('thumbnails')
-        path = os.path.join(folder, hashlib.sha256(key.encode('utf-8')).hexdigest()+'.json')
+        path = os.path.join(folder, hashlib.sha256(("solid-v2:" + key).encode("utf-8")).hexdigest() + ".json")
         if os.path.isfile(path) and os.path.getsize(path) < 4*1024*1024:
             try:
                 with open(path, encoding='utf-8') as stream:
@@ -6078,13 +6314,36 @@ class PlatePilotPage(orca.pages.PagesPluginCapabilityBase):
             with open(path+'.tmp', 'w', encoding='utf-8') as stream:
                 json.dump({'uri':uri},stream)
             os.replace(path+'.tmp',path)
-            files=sorted((os.path.join(folder,n) for n in os.listdir(folder) if re.fullmatch(r'[0-9a-f]{64}\.json',n)),key=os.path.getmtime,reverse=True)
-            for stale in files[256:]:
-                try: os.remove(stale)
-                except OSError: pass
+            self._thumbnail_writes = getattr(self, "_thumbnail_writes", 0) + 1
+            if self._thumbnail_writes == 1 or self._thumbnail_writes % 16 == 0:
+                try:
+                    self._prune_thumbnails(folder)
+                except OSError:
+                    pass
         return uri
 
-    def _snapshot(self, folder, names, root, label=""):
+    @staticmethod
+    def _prune_thumbnails(folder):
+        files = []
+        for name in os.listdir(folder):
+            if not re.fullmatch(r"[0-9a-f]{64}\.json", name):
+                continue
+            path = os.path.join(folder, name)
+            try:
+                stat = os.stat(path, follow_symlinks=False)
+                files.append((stat.st_mtime_ns, stat.st_size, path))
+            except OSError:
+                continue
+        total = 0
+        for i, (_, size, path) in enumerate(sorted(files, reverse=True)):
+            total += size
+            if i >= 1024 or total > 128 * 1024 * 1024:
+                try:
+                    os.remove(path)
+                except OSError:
+                    continue
+
+    def _snapshot(self, folder, names, root, label="", bulk=False):
         keep = []
         sources = [entry["source"] for entry in self._basket_entries()]
         selected = getattr(self, "_selected_source", None)
@@ -6095,10 +6354,14 @@ class PlatePilotPage(orca.pages.PagesPluginCapabilityBase):
         denied = getattr(self, "_denied_copy_roots", None)
         if denied is None:
             denied = self._denied_copy_roots = set()
+        checked = getattr(self, "_thumbnail_copy_roots", None)
+        if checked is None:
+            checked = self._thumbnail_copy_roots = set()
         return _snapshot_folder(folder, names, self._storage("folders"),
-                                keep=keep, label=label, watch_root=root, denied=denied)
+                                keep=keep, label=label, watch_root=root, denied=denied,
+                                bulk=bulk, copied_roots=checked)
 
-    def _source_thumbnail(self, row, config, manual=False):
+    def _source_thumbnail(self, row, config, manual=False, bulk=False):
         path = row["path"]
         root = self._selected_root(path, config)
         if not _scan_path_available(path) or not _orca_can_read(path):
@@ -6127,14 +6390,18 @@ class PlatePilotPage(orca.pages.PagesPluginCapabilityBase):
             return _model_type_for_name(name) != "3mf", name.casefold()
 
         def create():
-            if not added and not manual:
+            checked = _folder_key(root) in getattr(self, "_thumbnail_copy_roots", ())
+            if not added and not manual and not checked:
                 return ""
+            # Background/bulk work never opens a separate permission for a deep
+            # subtree. The user can open that particular thumbnail explicitly.
+            grouped = bulk or not manual
             if row["kind"] == "zip":
-                local = path if added else self._snapshot_zip(path, root)
+                local = path if added else self._snapshot_zip(path, root, bulk=grouped)
                 with zipfile.ZipFile(local) as archive:
                     candidates = [i for i in archive.infolist()
                                   if previewable(i.filename) and 0 < i.file_size <= MAX_STL_BYTES]
-                    candidates.sort(key=lambda i: priority(i.filename))
+                    candidates.sort(key=lambda i: (priority(i.filename)[0], -i.file_size, i.filename.casefold()))
                     for info in candidates[:3]:
                         try:
                             uri = image(archive.read(info), info.filename)
@@ -6155,7 +6422,7 @@ class PlatePilotPage(orca.pages.PagesPluginCapabilityBase):
                     break
             if not candidates:
                 return ""
-            local = folder if added else self._snapshot(folder, candidates, root, label="cover")
+            local = folder if added else self._snapshot(folder, candidates, root, label="cover", bulk=grouped)
             for name in candidates:
                 try:
                     with open(os.path.join(local, name), "rb") as stream:
@@ -6168,23 +6435,26 @@ class PlatePilotPage(orca.pages.PagesPluginCapabilityBase):
 
         return self._thumbnail_cache(key, create)
 
-    def _snapshot_zip(self, path, root):
+    def _snapshot_zip(self, path, root, bulk=False):
         name = os.path.basename(path)
         if not _scan_path_available(path) or not name.lower().endswith(".zip"):
             raise ValueError(_t("err.archive_outside"))
         if os.path.getsize(path) > MAX_IMPORT_BYTES:
             raise ValueError(_t("err.import_size", name=name, mb=MAX_IMPORT_BYTES // (1024 * 1024)))
-        return os.path.join(self._snapshot(os.path.dirname(path), [name], root, label="zip"), name)
+        return os.path.join(self._snapshot(os.path.dirname(path), [name], root, label="zip", bulk=bulk), name)
 
     def _thumbnail_request(self, data, config):
         manual = bool(data.get("manual"))
         reply = {"type": "thumbnail", "key": str(data.get("key", "")), "uri": "", "token": data.get("token")}
+        if config.get("thumbnails_enabled") is False:
+            self.post_message(reply)
+            return
         try:
             if data.get("type") == "thumbnail_source":
                 row = self._row(str(data.get("path", "")))
                 if row is None:
                     raise ValueError(_t("err.source_gone"))
-                reply["uri"] = self._source_thumbnail(row, config, manual)
+                reply["uri"] = self._source_thumbnail(row, config, manual, bulk=bool(data.get("bulk")))
             elif data.get("source") == getattr(self, "_selected_path", None):
                 parts = getattr(self, "_open_parts", [])
                 index = int(data.get("index", -1))
@@ -6378,7 +6648,6 @@ class PlatePilotPage(orca.pages.PagesPluginCapabilityBase):
             item = {k: row.get(k) for k in ("kind", "name", "path", "count", "size", "root", "warning", "new", "added", "likely", "time")}
             item["fingerprint"] = row.get("fingerprint", "")
             item["categories"] = [c for c in assignments.get(_folder_key(row["path"]), []) if c in categories]
-            item["thumbnail_allowed"] = self._is_added(row["path"])
             item["favorite"] = bool(favorites.get(_folder_key(row["path"])))
             last_opened = opened.get(_folder_key(row["path"]), 0)
             item["last_opened"] = last_opened if isinstance(last_opened, (int, float)) and math.isfinite(last_opened) and last_opened >= 0 else 0
@@ -7047,6 +7316,7 @@ class PlatePilotPage(orca.pages.PagesPluginCapabilityBase):
                 config["library_view"] = view if view in ("list", "cards") else "cards"
                 library_sort = incoming.get("library_sort", config["library_sort"])
                 config["library_sort"] = library_sort if library_sort in ("newest", "name", "recent") else "newest"
+                config["thumbnails_enabled"] = incoming.get("thumbnails_enabled", config["thumbnails_enabled"]) is not False
                 incoming_types = incoming.get("model_types", config.get("model_types", ["stl", "step", "3mf", "obj", "amf", "ply"]))
                 if not isinstance(incoming_types, (list, tuple, set)):
                     incoming_types = ["stl", "step", "3mf", "obj", "amf", "ply"]
@@ -7054,6 +7324,10 @@ class PlatePilotPage(orca.pages.PagesPluginCapabilityBase):
                 self._save(config)
                 if getattr(self, "_rows", None) is not None:
                     self._post_rows(config)
+            elif kind == "set_thumbnails":
+                config["thumbnails_enabled"] = data.get("enabled") is True
+                self._save(config)
+                self.post_message({"type": "config", "config": config})
             elif kind == "open_support":
                 url = _donate_url(data.get("amount"))
                 try:
