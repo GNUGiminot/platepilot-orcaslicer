@@ -236,10 +236,11 @@ class LibraryTools(unittest.TestCase):
         self.assertTrue(uri.startswith('data:image/png;base64,'))
         self.assertFalse(os.path.exists(os.path.join(self.root,'model.3mf')))
 
-    def test_declared_permissions_only_cover_previously_selected_folders(self):
-        self.page._library()['watch_roots']=[self.root]
-        self.page._save_library()
-        with patch.object(pp.orca,'request_permissions',create=True) as request:
-            pp._declare_library_permissions()
-            self.assertEqual(request.call_args.kwargs,{'fs_read':[self.root,self.root.rstrip('\\/')+os.sep+'*']})
-        pp._DECLARED_LIBRARY_ROOTS=[]
+    def test_package_registration_works_without_a_storage_callback(self):
+        # OrcaSlicer 2.5.3 does not expose plugin storage during discovery.
+        with patch.object(pp.orca.host.plugin, "storage", side_effect=RuntimeError(
+            "plugin.storage() must be called from a plugin callback"
+        )) as storage, patch.object(pp.orca, "register_capability") as register:
+            pp.PlatePilotPlugin().register_capabilities()
+        storage.assert_not_called()
+        register.assert_called_once_with(pp.PlatePilotPage)

@@ -4,7 +4,7 @@
 # name = "PlatePilot"
 # description = "Model library for STL bundles: preview parts on the active printer bed, arrange them on several plates and open the project in Prepare."
 # author = "GNUGiminot"
-# version = "0.11.0"
+# version = "0.11.1"
 # ///
 
 """PlatePilot: an OrcaSlicer plugin that browses STL bundles and sends arranged multi-plate projects to Prepare."""
@@ -31,7 +31,7 @@ import zipfile
 import orca
 
 
-VERSION = "0.11.0"
+VERSION = "0.11.1"
 # Support: the author's donation bot @GiminotDonateBot (Telegram Stars), project "platepilot".
 # The page only sends an amount; the link always comes from these tables.
 DONATE_BOT = "GiminotDonateBot"
@@ -153,7 +153,7 @@ STRINGS = {
     "view.front": ("Front", "Спереди"),
     "btn.send_selected": ("Selected to Prepare", "Выбранное в «Подготовку»"),
     "warn.native_open": ("Open this format in Orca to preserve its original data.", "Откройте этот формат в Orca с сохранением исходных данных."),
-    "lib.scan_note": ("Refresh reuses unchanged folder listings. Full refresh checks skipped folders again. Cloud-only files are skipped. After restarting Orca, read access can be approved once for your chosen folder trees.", "Обновление использует индекс папок. Полная проверка заново проверяет пропущенные папки. Облачные файлы без локальной копии пропускаются. После перезапуска Orca можно один раз разрешить чтение выбранных папок с подпапками."),
+    "lib.scan_note": ("Refresh reuses unchanged folder listings. Full refresh checks skipped folders again. Cloud-only files are skipped.", "Обновление использует индекс папок. Полная проверка заново проверяет пропущенные папки. Облачные файлы без локальной копии пропускаются."),
     "lib.sort": ("Sort sources", "Сортировка источников"),
     "lib.sort_newest": ("Newest first", "Сначала новые"),
     "lib.sort_name": ("By name", "По названию"),
@@ -215,8 +215,8 @@ STRINGS = {
     "drawer.scan": ("Scanning", "Сканирование"),
     "drawer.recursive": ("Search subfolders", "Искать в подпапках"),
     "drawer.check_on_open": ("Check folders when PlatePilot opens", "Проверять папки при открытии PlatePilot"),
-    "drawer.audit_note": ("Newly chosen folder trees become available for one-time read approval after restarting Orca. Files copied into PlatePilot need no external-folder approval.",
-                          "Для новых отслеживаемых папок общий доступ на чтение можно разрешить после перезапуска Orca. Файлам, скопированным в PlatePilot, разрешение на внешнюю папку не нужно."),
+    "drawer.audit_note": ("Orca asks once before PlatePilot looks into a watched folder, and once for each archive or model folder you open. Files you drop into PlatePilot need no permission.",
+                          "Orca один раз спросит разрешение на просмотр отслеживаемой папки и по одному разу — на каждый архив или папку с моделями, которые вы откроете. Файлам, перетащенным в PlatePilot, разрешения не нужны."),
     "drawer.preview": ("3D preview", "3D-просмотр"),
     "drawer.gpu_preview": ("Draw with the graphics card (WebGL)", "Рисовать видеокартой (WebGL)"),
     "drawer.gpu_note": ("Shows parts of up to 250 000 facets in full and turns smoothly. If the preview looks wrong, turn it off: the simple mode draws up to 30 000 facets.",
@@ -549,7 +549,7 @@ EXTRA_STRINGS = {
         "drawer.scan": "Durchsuchen",
         "drawer.recursive": "Unterordner durchsuchen",
         "drawer.check_on_open": "Ordner beim Öffnen von PlatePilot prüfen",
-        "drawer.audit_note": "Nach einem Orca-Neustart können Sie den Lesezugriff für neu gewählte Ordnerbäume erlauben. Kopierte Dateien benötigen keine externe Ordnerfreigabe.",
+        "drawer.audit_note": "Orca fragt einmal, bevor PlatePilot in einen überwachten Ordner schaut, und einmal für jedes Archiv oder jeden Modellordner, den Sie öffnen. In PlatePilot gezogene Dateien brauchen keine Berechtigung.",
         "drawer.preview": "3D-Vorschau",
         "drawer.gpu_preview": "Mit der Grafikkarte zeichnen (WebGL)",
         "drawer.gpu_note": "Zeigt Teile mit bis zu 250 000 Facetten vollständig und dreht sie flüssig. Wenn die Vorschau falsch aussieht, schalten Sie es aus: Der einfache Modus zeichnet bis zu 30 000 Facetten.",
@@ -857,7 +857,7 @@ EXTRA_STRINGS = {
         "drawer.scan": "Analyse",
         "drawer.recursive": "Chercher dans les sous-dossiers",
         "drawer.check_on_open": "Vérifier les dossiers à l’ouverture de PlatePilot",
-        "drawer.audit_note": "Après avoir redémarré Orca, vous pouvez autoriser la lecture des nouveaux dossiers et de leurs sous-dossiers. Les fichiers copiés ne demandent pas cet accès.",
+        "drawer.audit_note": "Orca demande une fois avant que PlatePilot regarde dans un dossier surveillé, et une fois pour chaque archive ou dossier de modèles que vous ouvrez. Les fichiers déposés dans PlatePilot ne demandent aucune autorisation.",
         "drawer.preview": "Aperçu 3D",
         "drawer.gpu_preview": "Dessiner avec la carte graphique (WebGL)",
         "drawer.gpu_note": "Affiche entièrement les pièces jusqu’à 250 000 facettes et les tourne en douceur. Si l’aperçu semble faux, désactivez-le : le mode simple dessine jusqu’à 30 000 facettes.",
@@ -1165,7 +1165,7 @@ EXTRA_STRINGS = {
         "drawer.scan": "Búsqueda",
         "drawer.recursive": "Buscar en subcarpetas",
         "drawer.check_on_open": "Revisar las carpetas al abrir PlatePilot",
-        "drawer.audit_note": "Tras reiniciar Orca, puedes autorizar la lectura de las nuevas carpetas y sus subcarpetas. Los archivos copiados no requieren ese acceso.",
+        "drawer.audit_note": "Orca pregunta una vez antes de que PlatePilot mire en una carpeta vigilada, y una vez por cada archivo o carpeta de modelos que abras. Los archivos que sueltas en PlatePilot no necesitan permiso.",
         "drawer.preview": "Vista previa 3D",
         "drawer.gpu_preview": "Dibujar con la tarjeta gráfica (WebGL)",
         "drawer.gpu_note": "Muestra completas las piezas de hasta 250 000 facetas y las gira con fluidez. Si la vista previa se ve mal, desactívalo: el modo simple dibuja hasta 30 000 facetas.",
@@ -1473,7 +1473,7 @@ EXTRA_STRINGS = {
         "drawer.scan": "Busca",
         "drawer.recursive": "Buscar em subpastas",
         "drawer.check_on_open": "Verificar as pastas ao abrir o PlatePilot",
-        "drawer.audit_note": "Após reiniciar o Orca, você pode autorizar a leitura das novas pastas e subpastas. Arquivos copiados não exigem esse acesso.",
+        "drawer.audit_note": "O Orca pergunta uma vez antes de o PlatePilot olhar uma pasta monitorada, e uma vez para cada arquivo compactado ou pasta de modelos que você abrir. Arquivos soltos no PlatePilot não precisam de permissão.",
         "drawer.preview": "Pré-visualização 3D",
         "drawer.gpu_preview": "Desenhar com a placa de vídeo (WebGL)",
         "drawer.gpu_note": "Mostra completas as peças de até 250 000 facetas e gira com suavidade. Se a pré-visualização parecer errada, desligue: o modo simples desenha até 30 000 facetas.",
@@ -1781,7 +1781,7 @@ EXTRA_STRINGS = {
         "drawer.scan": "Ricerca",
         "drawer.recursive": "Cerca nelle sottocartelle",
         "drawer.check_on_open": "Controlla le cartelle all’apertura di PlatePilot",
-        "drawer.audit_note": "Dopo aver riavviato Orca, puoi consentire la lettura delle nuove cartelle e sottocartelle. I file copiati non richiedono tale accesso.",
+        "drawer.audit_note": "Orca chiede una volta prima che PlatePilot guardi in una cartella monitorata, e una volta per ogni archivio o cartella di modelli che apri. I file trascinati in PlatePilot non richiedono permessi.",
         "drawer.preview": "Anteprima 3D",
         "drawer.gpu_preview": "Disegna con la scheda grafica (WebGL)",
         "drawer.gpu_note": "Mostra per intero le parti fino a 250 000 facce e le ruota con fluidità. Se l’anteprima sembra sbagliata, disattivala: la modalità semplice disegna fino a 30 000 facce.",
@@ -2089,7 +2089,7 @@ EXTRA_STRINGS = {
         "drawer.scan": "Tarama",
         "drawer.recursive": "Alt klasörlerde ara",
         "drawer.check_on_open": "PlatePilot açılırken klasörleri kontrol et",
-        "drawer.audit_note": "Orca yeniden başlatılınca yeni seçilen klasör ve alt klasörler için okuma izni verebilirsiniz. Kopyalanan dosyalar bu izni gerektirmez.",
+        "drawer.audit_note": "Orca, PlatePilot izlenen bir klasöre bakmadan önce bir kez ve açtığınız her arşiv ya da model klasörü için bir kez sorar. PlatePilot'a sürüklenen dosyalar izin gerektirmez.",
         "drawer.preview": "3B ön izleme",
         "drawer.gpu_preview": "Ekran kartıyla çiz (WebGL)",
         "drawer.gpu_note": "250 000 yüzeye kadar parçaları tam gösterir ve akıcı döndürür. Ön izleme yanlış görünürse kapatın: basit mod 30 000 yüzeye kadar çizer.",
@@ -2397,7 +2397,7 @@ EXTRA_STRINGS = {
         "drawer.scan": "スキャン",
         "drawer.recursive": "サブフォルダーも検索",
         "drawer.check_on_open": "PlatePilot を開いたときにフォルダーを確認",
-        "drawer.audit_note": "Orca の再起動後、新しい監視フォルダーとそのサブフォルダーの読み取りを許可できます。コピーされたファイルにこの許可は不要です。",
+        "drawer.audit_note": "PlatePilot が監視フォルダーを見る前に Orca が 1 回、開くアーカイブやモデルフォルダーごとに 1 回確認します。PlatePilot にドロップしたファイルは許可不要です。",
         "drawer.preview": "3D プレビュー",
         "drawer.gpu_preview": "グラフィックカードで描画（WebGL）",
         "drawer.gpu_note": "250 000 面までのパーツを完全に表示し、滑らかに回転します。表示がおかしい場合はオフにしてください：簡易モードは 30 000 面まで描画します。",
@@ -2705,7 +2705,7 @@ EXTRA_STRINGS = {
         "drawer.scan": "扫描",
         "drawer.recursive": "搜索子文件夹",
         "drawer.check_on_open": "打开 PlatePilot 时检查文件夹",
-        "drawer.audit_note": "重启 Orca 后，可以授权读取新选的文件夹及其子文件夹。已复制到插件的文件无需此权限。",
+        "drawer.audit_note": "PlatePilot 查看监视文件夹之前，Orca 会询问一次；你每打开一个压缩包或模型文件夹，也会询问一次。拖入 PlatePilot 的文件无需权限。",
         "drawer.preview": "3D 预览",
         "drawer.gpu_preview": "使用显卡绘制（WebGL）",
         "drawer.gpu_note": "完整显示不超过 250 000 个面的零件，并能流畅旋转。如果预览显示异常，请关闭：简易模式最多绘制 30 000 个面。",
@@ -3507,7 +3507,7 @@ function renderTree(){const parent=p=>p.replace(/[\\/]+$/,'').replace(/[\\/][^\\
  const paths=Array.from(folders.keys()).sort((a,b)=>a.localeCompare(b,locale(),{numeric:true}));let html=`<button class="tree-item${S.treePath?'':' on'}" data-scope="">${esc(t('lib.all_folders'))}</button>`;
  for(const p of paths){const root=folders.get(p),depth=Math.max(0,p.replaceAll('\\','/').slice((root||'').length).split('/').filter(Boolean).length);html+=`<button class="tree-item${S.treePath===p?' on':''}" style="padding-left:${10+depth*12}px" data-scope="${esc(p)}" title="${esc(p)}">${icon('folder')}${esc(p===root?p:base(p))}</button>`;for(const a of S.archives.filter(a=>a.kind==='zip'&&parent(a.path)===p))html+=`<button class="tree-item" style="padding-left:${22+depth*12}px" data-treezip="${esc(a.path)}">${icon('zip')}${esc(a.name)}</button>`}
  $('folderTree').innerHTML=html;document.querySelectorAll('[data-scope]').forEach(b=>b.onclick=()=>{S.treePath=b.dataset.scope;renderArchives()});document.querySelectorAll('[data-treezip]').forEach(b=>b.onclick=()=>{if(!S.busy){setBusy(true);send('open_model',{path:b.dataset.treezip,kind:'zip'})}})}
-// Only visible thumbnails enter a serial queue. New folders need an explicit preview click until restart permissions are granted.
+// Only visible thumbnails enter a serial queue. Thumbnails for external sources require an explicit preview click.
 const thumbnails=new Map(),thumbQueue=[];let thumbActive=null,thumbObserver=null;
 function thumbMarkup(key,request,allowed){return `<button class="thumb" data-thumb="${esc(key)}" data-request="${esc(JSON.stringify(request))}" data-auto="${allowed?'1':'0'}" title="${esc(t('thumb.load'))}"><img alt="" hidden><svg class="ic"><use href="#i-cube"/></svg></button>`}
 function thumbSend(){if(thumbActive||!thumbQueue.length)return;if(S.busy){setTimeout(thumbSend,150);return}thumbActive=thumbQueue.shift();send(thumbActive.type,thumbActive)}
@@ -4162,7 +4162,6 @@ def _likely_models(row):
 # Library extensions: metadata-only incremental indexing and bounded thumbnail generation.
 SCAN_SKIP_NAMES = {"windows", "program files", "program files (x86)", "programdata", "appdata",
                    "$recycle.bin", "system volume information", "recovery", "node_modules", ".git", ".venv"}
-_DECLARED_LIBRARY_ROOTS = []
 
 
 def _cloud_only(path, stat=None):
@@ -4212,31 +4211,6 @@ def _indexed_walk(folder, cache):
             continue
         yield current, dirs, files
         pending.extend(os.path.join(current, d) for d in reversed(dirs))
-
-
-def _declare_library_permissions():
-    """Read access only to folders the user previously chose, declared at plugin discovery."""
-    global _DECLARED_LIBRARY_ROOTS
-    _DECLARED_LIBRARY_ROOTS = []
-    request = getattr(orca, "request_permissions", None)
-    if not callable(request):
-        return
-    try:
-        with open(os.path.join(orca.host.plugin.storage(), "library.json"), encoding="utf-8") as stream:
-            roots = json.load(stream).get("watch_roots", [])
-        targets = []
-        for root in roots:
-            if not isinstance(root, str) or not os.path.isabs(root):
-                continue
-            root = _clean_folder_input(root)
-            if not _orca_can_read(root):
-                continue
-            targets.extend([root, root.rstrip("\\/") + os.sep + "*"])
-            _DECLARED_LIBRARY_ROOTS.append(root)
-        if targets:
-            request(fs_read=list(dict.fromkeys(targets)))
-    except (OSError, ValueError, AttributeError):
-        _DECLARED_LIBRARY_ROOTS = []
 
 
 def _obj_to_stl(raw):
@@ -5853,8 +5827,6 @@ class PlatePilotPage(orca.pages.PagesPluginCapabilityBase):
 
     def _save(self, config):
         self.save_config(json.dumps(config, ensure_ascii=False))
-        self._library()["watch_roots"] = list(config.get("folders", []))
-        self._save_library()
 
     def _notice(self, message, level="info"):
         self.post_message({"type": "notice", "message": message, "level": level})
@@ -5983,7 +5955,7 @@ class PlatePilotPage(orca.pages.PagesPluginCapabilityBase):
         self._selected_root(path, config)
         if _cloud_only(path) or not _orca_can_read(path):
             return ''
-        allowed = self._is_added(path) or any(_is_inside(path,r) for r in _DECLARED_LIBRARY_ROOTS)
+        allowed = self._is_added(path)
         key = 'source:'+path+':'+row['fingerprint']
         def image(raw, name):
             if name.lower().endswith('.3mf'):
@@ -6145,7 +6117,6 @@ class PlatePilotPage(orca.pages.PagesPluginCapabilityBase):
         for key in [k for k in summaries if k not in current]:
             del summaries[key]
         self._save_library()
-        library["watch_roots"] = list(config.get("folders", []))
         self._save_library()
         self._rows = rows
         self._post_rows(config)
@@ -6188,7 +6159,7 @@ class PlatePilotPage(orca.pages.PagesPluginCapabilityBase):
             item = {k: row.get(k) for k in ("kind", "name", "path", "count", "size", "root", "warning", "new", "added", "likely", "time")}
             item["fingerprint"] = row.get("fingerprint", "")
             item["categories"] = [c for c in assignments.get(_folder_key(row["path"]), []) if c in categories]
-            item["thumbnail_allowed"] = self._is_added(row["path"]) or any(_is_inside(row["path"],r) for r in _DECLARED_LIBRARY_ROOTS)
+            item["thumbnail_allowed"] = self._is_added(row["path"])
             item["favorite"] = bool(favorites.get(_folder_key(row["path"])))
             last_opened = opened.get(_folder_key(row["path"]), 0)
             item["last_opened"] = last_opened if isinstance(last_opened, (int, float)) and math.isfinite(last_opened) and last_opened >= 0 else 0
@@ -7105,5 +7076,4 @@ class PlatePilotPage(orca.pages.PagesPluginCapabilityBase):
 @orca.plugin
 class PlatePilotPlugin(orca.base):
     def register_capabilities(self):
-        _declare_library_permissions()
         orca.register_capability(PlatePilotPage)

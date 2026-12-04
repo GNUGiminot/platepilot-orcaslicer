@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.1
+
+- Fixed PlatePilot activation in OrcaSlicer 2.5.3. The library no longer tries to read its saved folders while Orca registers the plugin.
+- Click the thumbnail area of a watched source to load its preview with Orca's normal file access prompt. PlatePilot still loads thumbnails for imported copies and open parts automatically.
+
 ## 0.11.0
 
 - **Categories:** create, rename and delete virtual categories; assign each source to several categories and filter by category or Uncategorized. Original files stay in place.
